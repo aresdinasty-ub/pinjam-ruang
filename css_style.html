@@ -1,0 +1,91 @@
+<style>
+  /* Import Google Sans dari CDN Publik */
+  @import url('https://fonts.cdnfonts.com/css/google-sans');
+  
+  body { 
+    font-family: 'Google Sans', 'Product Sans', sans-serif !important; 
+    background-color: #ffffff; 
+    color: #333; 
+    padding: 20px; 
+    overflow-x: hidden; 
+  }
+
+  .table, .btn, .modal-title, .form-select, .badge, h4, h5, h6 {
+    font-family: 'Google Sans', 'Product Sans', sans-serif !important;
+  }
+
+  .main-title { 
+    color: #1b538e; 
+    font-weight: 700 !important; 
+    letter-spacing: -0.5px; 
+    text-transform: uppercase; 
+    font-size: 1.3rem;
+  }
+  
+  .subtitle {
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 3px;
+    color: #666;
+  }
+
+  thead th { font-weight: 500 !important; letter-spacing: 0.3px; }
+  
+  /* Filter Penyesuaian agar tulisan tidak terpotong */
+  #filter-bulan { min-width: 140px; }
+  #filter-tahun { min-width: 90px; }
+  #filter-ruangan { min-width: 250px; }
+
+  /* FullCalendar Tweak */
+  .fc .fc-toolbar-chunk { display: flex !important; flex-direction: row; align-items: center; justify-content: center; gap: 10px; }
+  .fc-toolbar-title { font-size: 1.1rem !important; font-weight: bold; margin: 0 !important; }
+  .fc-button-primary { background-color: #ffffff !important; border-color: #dee2e6 !important; color: #333 !important; box-shadow: none !important; font-weight: 500;}
+  .fc-button-primary:hover { background-color: #e2e6ea !important; }
+  .fc-theme-standard td, .fc-theme-standard th { border-color: #eaedf1; }
+  .fc-col-header-cell { padding: 8px 0; background-color: #fff; font-size: 0.9rem; }
+  .fc-col-header-cell-cushion { color: #333 !important; text-decoration: none !important; font-weight: 600; }
+  .fc-day-sun .fc-col-header-cell-cushion, .fc-day-sun .fc-daygrid-day-number { color: #dc3545 !important; }
+  .fc-day-today { background-color: #fffaf0 !important; }
+  .fc-day-today .fc-daygrid-day-number { background-color: #0d6efd; color: white !important; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; margin: 4px; text-decoration: none !important;}
+  .fc-daygrid-day-number { color: #333 !important; text-decoration: none !important; font-weight: 500;}
+  
+  .fc-h-event { 
+    border-top: none !important; border-right: none !important; border-bottom: none !important; 
+    border-left-width: 4px !important; border-left-style: solid !important;
+    padding: 3px 6px; margin-bottom: 3px; font-size: 0.75rem; border-radius: 4px; cursor: pointer; 
+  }
+  .fc-event-main { font-weight: 600; }
+
+  /* Agenda Container */
+  .agenda-card { border: 1px solid #dee2e6; border-radius: 8px; background-color: #ffffff; height: 100%; min-height: 500px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);}
+  .agenda-header { background-color: #f1f4f9; padding: 15px; border-radius: 8px 8px 0 0; border-bottom: 1px solid #dee2e6; font-weight: bold; color: #1b538e; }
+  .agenda-item { 
+    margin: 15px; padding: 15px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); 
+    border-top: 1px solid #eaedf1; border-right: 1px solid #eaedf1; border-bottom: 1px solid #eaedf1; border-left: 4px solid; cursor: pointer; transition: all 0.2s ease;
+  }
+  .agenda-item:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.08); }
+  .fc-day { cursor: pointer; }
+  .fc-day:hover { background-color: #f8f9fa; }
+  #agenda-list-container { max-height: 70vh; overflow-y: auto; }
+  .filter-panel { background-color: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);}
+  #list-table-body tr:hover { background-color: #f1f4f9; }
+
+  /* Hover effect for clickable badges */
+  .badge-clickable { cursor: pointer; transition: opacity 0.2s; }
+  .badge-clickable:hover { opacity: 0.8; }
+
+  /* Media Queries Responsive */
+  @media (max-width: 767px) {
+    body { padding: 5px; }
+    .main-title { font-size: 1.1rem; text-align: center; }
+    .subtitle { text-align: center; }
+    .agenda-card { min-height: auto; }
+    #agenda-list-container { max-height: 50vh; }
+    .filter-panel { flex-direction: column !important; align-items: stretch !important; gap: 12px; }
+    .filter-panel > div { flex-direction: column !important; align-items: stretch !important; gap: 5px !important; }
+    .filter-panel select { width: 100% !important; min-width: 100% !important; }
+    .fc .fc-toolbar-chunk { flex-direction: column; gap: 5px; }
+    .fc-toolbar-title { font-size: 1rem !important; }
+    .fc-h-event { font-size: 0.65rem; }
+  }
+</style>

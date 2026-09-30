@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    
+    <!-- CSS External -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css' rel='stylesheet' />
+    
+    <!-- Memanggil CSS Modular -->
+    <?!= include('css_style'); ?>
+  </head>
+  <body>
+
+    <div class="container-fluid px-2 px-md-4 py-3">
+      <!-- HEADER (Responsive Setup) -->
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4 gap-3">
+        <div class="text-center text-md-start">
+          <h4 class="main-title mb-0">JADWAL PEMINJAMAN RUANGAN</h4>
+          <div class="subtitle">FAKULTAS ILMU ADMINISTRASI</div>
+          <div class="subtitle">UNIVERSITAS BRAWIJAYA</div>
+        </div>
+        
+        <!-- BUTTON -->
+        <div class="btn-group w-100 w-md-auto" style="max-width: 300px;">
+          <button id="btn-list" class="btn btn-outline-secondary w-50" onclick="switchView('list')"><i class="fas fa-list"></i> LIST</button>
+          <button id="btn-calendar" class="btn btn-secondary w-50" onclick="switchView('calendar')"><i class="fas fa-calendar-alt"></i> KALENDER</button>
+        </div>
+      </div>
+
+      <!-- FILTER PANEL (Tanpa Icon di Label) -->
+      <div class="filter-panel d-flex flex-row flex-wrap align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <label class="fw-bold text-muted small mb-0">Bulan:</label>
+          <select id="filter-bulan" class="form-select form-select-sm"></select>
+          <select id="filter-tahun" class="form-select form-select-sm"></select>
+        </div>
+        <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+          <label class="fw-bold text-muted small mb-0">Ruangan:</label>
+          <select id="filter-ruangan" class="form-select form-select-sm">
+            <option value="semua">-- Semua Ruangan --</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- WRAPPER KALENDER -->
+      <div class="row g-3" id="view-calendar">
+        <div class="col-lg-9 col-md-12 mb-3">
+          <div id='calendar' class="bg-white p-2 p-md-3 rounded shadow-sm border border-light"></div>
+        </div>
+        <div class="col-lg-3 col-md-12">
+          <div class="agenda-card" id="agenda-wrapper">
+            <div class="agenda-header d-flex flex-column">
+              <div><i class="fas fa-calendar-day me-1"></i> <span id="agenda-date-text">Memuat...</span></div>
+              <small class="text-muted fw-normal mt-1" id="agenda-count-text"></small>
+            </div>
+            <div id="agenda-list-container">
+              <div class="p-4 text-center text-muted">Sedang memuat data dari Google Sheet...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WRAPPER LIST VIEW (TABEL) -->
+      <div class="row g-3" id="view-list" style="display: none;">
+        <div class="col-12">
+          <div class="card shadow-sm border-0">
+            <div class="card-body p-0 table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead style="background-color: #1b538e; color: white;">
+                  <tr>
+                    <th class="ps-3 py-3 text-nowrap">No Surat</th>
+                    <th class="py-3 text-nowrap">Nama Kegiatan</th>
+                    <th class="py-3 text-nowrap">Tanggal Kegiatan</th>
+                    <th class="py-3 text-nowrap">Jam Kegiatan</th>
+                    <th class="py-3 text-nowrap">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="list-table-body">
+                  <tr><td colspan="5" class="text-center py-4 text-muted">Sedang memuat data...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- MODAL POP-UP DETAIL -->
+    <div class="modal fade" id="modalDetail" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+          <div class="modal-header" style="background-color: #1b538e; color: white;">
+            <h5 class="modal-title fw-bold"><i class="fas fa-door-open me-2"></i><span id="mdl-ruangan">Ruangan</span></h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="table-responsive">
+              <table class="table table-sm table-borderless mb-0">
+                <tr><td width="35%" class="text-muted small text-nowrap">Tgl Pengajuan</td><td width="5%">:</td><td id="mdl-pengajuan" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small">Pemohon</td><td>:</td><td id="mdl-pemohon" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small">Organisasi</td><td>:</td><td id="mdl-organisasi" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small">Kegiatan</td><td>:</td><td id="mdl-kegiatan" class="fw-bold text-primary"></td></tr>
+                <tr><td class="text-muted small">Tanggal</td><td>:</td><td id="mdl-tgl" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small">Jam</td><td>:</td><td id="mdl-jam" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small align-middle">Bukti Dukung</td><td>:</td><td id="mdl-bukti"></td></tr>
+                <tr><td colspan="3"><hr class="my-2 text-muted"></td></tr>
+                <tr>
+                  <td class="text-muted small align-middle">Verifikasi ULT</td><td>:</td>
+                  <td id="container-verif-ult"></td>
+                </tr>
+                <tr>
+                  <td class="text-muted small align-middle">Verifikasi KAUR</td><td>:</td>
+                  <td id="container-verif-kaur"></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer bg-light p-2 border-top-0">
+            <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL LOGIN PETUGAS -->
+    <div class="modal fade" id="modalLogin" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+      <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content shadow">
+          <div class="modal-header bg-dark text-white py-2">
+            <h6 class="modal-title fw-bold"><i class="fas fa-user-shield me-2"></i>Login Petugas</h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="if(window.activePopupData) bukaModalDetail(window.activePopupData);"></button>
+          </div>
+          <div class="modal-body">
+            <div id="login-alert" class="alert alert-danger p-2 small mb-3" style="display:none;"></div>
+            <div class="mb-2">
+              <label class="form-label small fw-bold">Kode User</label>
+              <input type="text" id="login-user" class="form-control form-control-sm" placeholder="Masukkan ID">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Password</label>
+              <input type="password" id="login-pass" class="form-control form-control-sm" placeholder="***">
+            </div>
+            <button type="button" id="btn-login-submit" class="btn btn-primary btn-sm w-100 fw-bold" onclick="eksekusiLogin()">MASUK</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Library Eksternal JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js'></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/id.js"></script>
+    
+    <!-- Memanggil Modul JavaScript Anda -->
+    <?!= include('js_globals'); ?>
+    <?!= include('js_ui'); ?>
+    <?!= include('js_main'); ?>
+  </body>
+</html>

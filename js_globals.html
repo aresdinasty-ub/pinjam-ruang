@@ -1,0 +1,36 @@
+<script>
+  // State Global Aplikasi
+  let semuaEventLengkap = []; 
+  let eventTampil = [];       
+  let kalenderAktif = null;
+  let tanggalDipilih = new Date(); 
+  let currentUserRole = "GUEST"; // Default, akan berubah bila login
+  
+  window.dataPopUpMemori = {}; 
+  window.activePopupData = null; // Menyimpan data modal yang sedang dibuka
+
+  // Fungsi Global: Menentukan gaya tampilan berdasarkan status verifikasi
+  function getEventStyle(verifULT, verifKAUR) {
+    let ult = (verifULT || "").toLowerCase();
+    let kaur = (verifKAUR || "").toLowerCase();
+    
+    // Default Style (Menunggu)
+    let style = { bg: '#e9ecef', text: '#495057', border: '#ced4da' };
+
+    // Logika Status Berjenjang
+    if (kaur.includes('tolak')) {
+      style = { bg: '#dc3545', text: '#ffffff', border: '#a71d2a' }; 
+    } else if (kaur.includes('setuju')) {
+      style = { bg: '#28a745', text: '#ffffff', border: '#1b5e20' }; 
+    } else if (kaur.includes('tangguh')) {
+      style = { bg: '#fd7e14', text: '#ffffff', border: '#d35400' }; 
+    } else if (ult.includes('telah diverifikasi')) {
+      style = { bg: '#d1e7dd', text: '#0f5132', border: '#badbcc' }; 
+    } else if (ult.includes('tolak')) {
+      style = { bg: '#f8d7da', text: '#842029', border: '#f5c2c7' }; 
+    } else if (ult.includes('proses')) {
+      style = { bg: '#fff3cd', text: '#856404', border: '#ffe8a1' }; 
+    }
+    return style;
+  }
+</script>

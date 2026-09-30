@@ -1,0 +1,109 @@
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    
+    // 1. Ambil Role Default
+    google.script.run.withSuccessHandler(function(context) {
+       currentUserRole = context.role;
+    }).getUserContext();
+
+    // 2. Siapkan Dropdown Filter Tanggal
+    const blnSelect = document.getElementById('filter-bulan');
+    const thnSelect = document.getElementById('filter-tahun');
+    const namaBulan = ["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"];
+    
+    namaBulan.forEach((bln, idx) => { 
+      blnSelect.innerHTML += `<option value="${String(idx + 1).padStart(2, '0')}">${bln}</option>`; 
+    });
+    
+    const currentYear = new Date().getFullYear();
+    for(let y = currentYear - 2; y <= currentYear + 3; y++) { 
+      thnSelect.innerHTML += `<option value="${y}">${y}</option>`; 
+    }
+
+    // 3. Konfigurasi FullCalendar
+    var calendarEl = document.getElementById('calendar');
+    kalenderAktif = new FullCalendar.Calendar(calendarEl, {
+      initialView: 'dayGridMonth',
+      locale: 'id',
+      headerToolbar: { left: '', center: 'prev title next', right: '' },
+      height: 'auto',
+      contentHeight: 'auto',
+      dayMaxEvents: true,
+      eventDisplay: 'block',
+      showNonCurrentDates: false,
+      
+      validRange: function(nowDate) {
+        return {
+          start: new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1)
+        };
+      },
+      datesSet: function() {
+        let currentDate = kalenderAktif.getDate();
+        blnSelect.value = String(currentDate.getMonth() + 1).padStart(2, '0');
+        thnSelect.value = currentDate.getFullYear();
+      },      
+      datesSet: function() {
+        let currentDate = kalenderAktif.getDate();
+        blnSelect.value = String(currentDate.getMonth() + 1).padStart(2, '0');
+        thnSelect.value = currentDate.getFullYear();
+      },
+      dateClick: function(info) { tampilkanAgenda(info.date); },
+      eventClick: function(info) {
+        let dataPopup = { ...info.event.extendedProps.popupData, title: info.event.title };
+        bukaModalDetail(dataPopup);
+      },
+      events: function(info, successCallback, failureCallback) {
+        let ruanganDicari = document.getElementById('filter-ruangan').value;
+        eventTampil = semuaEventLengkap; 
+        if (ruanganDicari && ruanganDicari !== "semua") {
+            eventTampil = semuaEventLengkap.filter(e => e.extendedProps.ruangan === ruanganDicari);
+        }
+
+        let calendarEvents = eventTampil.map(e => {
+            let s = getEventStyle(e.extendedProps.verifULT, e.extendedProps.verifKAUR);
+            return {
+                ...e,
+                backgroundColor: s.bg,
+                borderColor: s.border,
+                textColor: s.text,
+                extendedProps: { ...e.extendedProps, popupData: e.extendedProps } 
+            };
+        });
+        successCallback(calendarEvents);
+        tampilkanAgenda(tanggalDipilih);
+      },
+      eventContent: function(arg) {
+        let timeText = arg.event.extendedProps.jamMulai !== "-" ? `<b>${arg.event.extendedProps.jamMulai}</b> ` : '';
+        return { html: `<div class="text-truncate px-1" title="${arg.event.title}" style="color: ${arg.event.textColor};">${timeText}${arg.event.title}</div>` };
+      }
+    });
+    
+    kalenderAktif.render();
+
+    // 4. Load Data Ruangan (Dari Sheet 'ruang')
+    google.script.run.withSuccessHandler(function(rooms) {
+      const filterRuangan = document.getElementById('filter-ruangan');
+      rooms.forEach(r => { filterRuangan.innerHTML += `<option value="${r}">${r}</option>`; });
+    }).getRoomsData();
+
+    // 5. Load Data Kegiatan dari Google Sheet
+    google.script.run.withSuccessHandler(function(events) {
+      semuaEventLengkap = events; 
+      kalenderAktif.refetchEvents();
+      renderListView(); 
+    }).getEventsData();
+
+    // 6. Event Listeners untuk Filter
+    document.getElementById('filter-ruangan').addEventListener('change', function() { 
+      kalenderAktif.refetchEvents(); 
+      renderListView();
+    });
+
+    function gantiBulanKalender() { 
+      kalenderAktif.gotoDate(`${thnSelect.value}-${blnSelect.value}-01`); 
+      renderListView();
+    }
+    blnSelect.addEventListener('change', gantiBulanKalender);
+    thnSelect.addEventListener('change', gantiBulanKalender);
+  });
+</script>

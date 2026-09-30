@@ -1,0 +1,254 @@
+<script>
+  function switchView(view) {
+    const calBtn = document.getElementById('btn-calendar');
+    const listBtn = document.getElementById('btn-list');
+    const viewCal = document.getElementById('view-calendar');
+    const viewList = document.getElementById('view-list');
+
+    if (view === 'list') {
+      calBtn.className = 'btn btn-outline-secondary w-100 w-md-auto';
+      listBtn.className = 'btn btn-secondary w-100 w-md-auto';
+      viewCal.style.display = 'none';
+      viewList.style.display = 'block';
+      renderListView();
+    } else {
+      calBtn.className = 'btn btn-secondary w-100 w-md-auto';
+      listBtn.className = 'btn btn-outline-secondary w-100 w-md-auto';
+      viewCal.style.display = 'flex'; 
+      viewList.style.display = 'none';
+      setTimeout(() => { if (kalenderAktif) kalenderAktif.render(); }, 100); 
+    }
+  }
+
+  function renderListView() {
+    const tbody = document.getElementById('list-table-body');
+    tbody.innerHTML = '';
+    let ruanganDicari = document.getElementById('filter-ruangan').value;
+    let bln = document.getElementById('filter-bulan').value;
+    let thn = document.getElementById('filter-tahun').value;
+
+    let listData = semuaEventLengkap.filter(e => {
+      let matchRuangan = (ruanganDicari === "semua" || e.extendedProps.ruangan === ruanganDicari);
+      let d = new Date(e.start);
+      return matchRuangan && (String(d.getMonth() + 1).padStart(2, '0') === bln) && (String(d.getFullYear()) === thn);
+    });
+
+    if (listData.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted fst-italic">Tidak ada jadwal pada filter bulan dan ruangan ini.</td></tr>';
+      return;
+    }
+    listData.sort((a, b) => new Date(a.start) - new Date(b.start));
+
+    listData.forEach(ev => {
+      let style = getEventStyle(ev.extendedProps.verifULT, ev.extendedProps.verifKAUR);
+      let kaurStatus = ev.extendedProps.verifKAUR || 'Menunggu Verifikasi';
+      let statusBadge = `<span class="badge" style="background-color: ${style.bg}; color: ${style.text}; border: 1px solid ${style.border}">${kaurStatus}</span>`;
+      
+      // PERUBAHAN: Memanggil fungsi dengan parameter uuidId berbentuk String (diapit kutip tunggal)
+      let tr = `
+        <tr style="cursor: pointer;" onclick="bukaModalDetailDariList('${ev.extendedProps.uuidId}')">
+          <td class="ps-3 fw-bold text-secondary text-nowrap">${ev.extendedProps.nomorSurat}</td>
+          <td class="fw-bold" style="color: #1b538e;">${ev.title}</td>
+          <td class="text-nowrap"><i class="far fa-calendar-alt text-muted me-1"></i> ${ev.extendedProps.tglKegiatanStr}</td>
+          <td class="text-nowrap"><i class="far fa-clock text-muted me-1"></i> ${ev.extendedProps.jamMulai} - ${ev.extendedProps.jamSelesai}</td>
+          <td>${statusBadge}</td>
+        </tr>
+      `;
+      tbody.innerHTML += tr;
+    });
+  }
+
+  // PERUBAHAN: Parameter rowIndex diganti menjadi uuidId
+  function renderStatusVerifikasi(containerId, dataTeks, roleDibutuhkan, uuidId, jenisVerif, statusULT) {
+    const container = document.getElementById(containerId);
+    let label = dataTeks || 'Menunggu Verifikasi';
+    
+    if (currentUserRole === roleDibutuhkan) {
+      if (jenisVerif === 'KAUR' && (!statusULT || statusULT === 'Menunggu Verifikasi' || statusULT.toLowerCase().includes('proses') || statusULT.toLowerCase().includes('tolak'))) {
+        container.innerHTML = `<span class="badge bg-light text-muted border"><i class="fas fa-lock me-1"></i> Menunggu Tahap ULT</span>`;
+        return;
+      }
+
+      let optionsHtml = '';
+      if (jenisVerif === 'ULT') {
+        optionsHtml = `
+          <option value="Menunggu Verifikasi" ${label === 'Menunggu Verifikasi' ? 'selected' : ''}>Menunggu Verifikasi</option>
+          <option value="Dalam Proses" ${label === 'Dalam Proses' ? 'selected' : ''}>Dalam Proses</option>
+          <option value="Telah Diverifikasi" ${label === 'Telah Diverifikasi' ? 'selected' : ''}>Telah Diverifikasi</option>
+          <option value="Ditolak" ${label === 'Ditolak' ? 'selected' : ''}>Ditolak</option>
+        `;
+      } else if (jenisVerif === 'KAUR') {
+        optionsHtml = `
+          <option value="Menunggu Verifikasi" ${label === 'Menunggu Verifikasi' ? 'selected' : ''}>Menunggu Verifikasi</option>
+          <option value="Disetujui" ${label === 'Disetujui' ? 'selected' : ''}>Disetujui</option>
+          <option value="Ditolak" ${label === 'Ditolak' ? 'selected' : ''}>Ditolak</option>
+          <option value="Ditangguhkan" ${label === 'Ditangguhkan' ? 'selected' : ''}>Ditangguhkan</option>
+        `;
+      }
+      // PERUBAHAN: Pastikan uuidId dioper sebagai string (diapit tanda kutip tunggal)
+      container.innerHTML = `<select class="form-select form-select-sm w-auto fw-bold" style="font-size: 0.8rem;" onchange="ubahStatus('${uuidId}', '${jenisVerif}', this.value, this)">${optionsHtml}</select>`;
+    
+    } else {
+      let cls = "badge bg-secondary badge-clickable"; 
+      let tLC = label.toLowerCase();
+      
+      if (tLC.includes('setuju') || tLC.includes('telah diverifikasi')) cls = "badge bg-success badge-clickable"; 
+      else if (tLC.includes('tolak')) cls = "badge bg-danger badge-clickable"; 
+      else if (tLC.includes('tangguh')) cls = "badge bg-warning text-dark badge-clickable"; 
+      else if (tLC.includes('proses')) cls = "badge bg-info text-dark badge-clickable"; 
+
+      container.innerHTML = `<span class="${cls}" onclick="bukaModalLogin()" title="Klik untuk Login Petugas">${label} <i class="fas fa-sign-in-alt ms-1"></i></span>`;
+    }
+  }
+
+  // PERUBAHAN: Fungsi mencari berdasarkan uuidId
+  window.ubahStatus = function(uuidId, jenisVerif, nilaiBaru, selectElement) {
+    selectElement.disabled = true; 
+    let tulisanLama = selectElement.options[selectElement.selectedIndex].text;
+    selectElement.options[selectElement.selectedIndex].text = "Menyimpan...";
+
+    google.script.run.withSuccessHandler(function(berhasil) {
+      selectElement.disabled = false;
+      if(!berhasil) {
+        alert("Gagal menyimpan ke spreadsheet. Data mungkin telah dihapus.");
+        selectElement.options[selectElement.selectedIndex].text = tulisanLama;
+      } else {
+        selectElement.options[selectElement.selectedIndex].text = nilaiBaru;
+        // Cari objek event berdasarkan uuidId
+        let event = semuaEventLengkap.find(e => e.extendedProps.uuidId === uuidId);
+        if (event) {
+           if(jenisVerif === 'ULT') event.extendedProps.verifULT = nilaiBaru;
+           if(jenisVerif === 'KAUR') event.extendedProps.verifKAUR = nilaiBaru;
+           kalenderAktif.refetchEvents(); 
+           renderListView(); 
+        }
+      }
+    }).updateVerifikasiData(uuidId, jenisVerif, nilaiBaru); 
+  };
+
+  function bukaModalDetail(data) {
+    window.activePopupData = data; 
+    
+    document.getElementById('mdl-ruangan').innerText = data.ruangan;
+    document.getElementById('mdl-pengajuan').innerText = data.timestamp;
+    document.getElementById('mdl-pemohon').innerText = data.pemohon;
+    document.getElementById('mdl-organisasi').innerText = data.organisasi;
+    document.getElementById('mdl-kegiatan').innerText = data.title;
+    document.getElementById('mdl-tgl').innerText = data.tglKegiatanStr;
+    document.getElementById('mdl-jam').innerText = `${data.jamMulai} s.d. ${data.jamSelesai}`;
+
+    let htmlBukti = '';
+    if (currentUserRole === "GUEST") {
+      htmlBukti = '<span class="badge bg-secondary badge-clickable" onclick="bukaModalLogin()"><i class="fas fa-lock me-1"></i> Khusus Petugas (Klik Login)</span>';
+    } else {
+      htmlBukti = data.bukti ? `<a href="${data.bukti}" target="_blank" class="badge bg-primary text-decoration-none py-2 px-3"><i class="fas fa-link me-1"></i> Buka Bukti Dukung</a>` : '<span class="text-muted small fst-italic">Tidak dilampirkan</span>';
+    }
+    document.getElementById('mdl-bukti').innerHTML = htmlBukti;
+
+    // PERUBAHAN: Memanggil renderStatusVerifikasi menggunakan data.uuidId
+    renderStatusVerifikasi('container-verif-ult', data.verifULT, 'ULT', data.uuidId, 'ULT', data.verifULT);
+    renderStatusVerifikasi('container-verif-kaur', data.verifKAUR, 'KAUR', data.uuidId, 'KAUR', data.verifULT);
+
+    var modalKu = new bootstrap.Modal(document.getElementById('modalDetail'));
+    modalKu.show();
+  }
+
+  // PERUBAHAN: Fungsi mencari dari List berdasarkan uuidId
+  function bukaModalDetailDariList(uuidId) {
+    let ev = semuaEventLengkap.find(e => e.extendedProps.uuidId === uuidId);
+    if(ev) bukaModalDetail({ ...ev.extendedProps, title: ev.title });
+  }
+
+  function tampilkanAgenda(tanggalObj) {
+    tanggalDipilih = tanggalObj; 
+    const y = tanggalObj.getFullYear();
+    const m = String(tanggalObj.getMonth() + 1).padStart(2, '0');
+    const d = String(tanggalObj.getDate()).padStart(2, '0');
+    const targetStr = `${y}-${m}-${d}`;
+
+    const opsiTgl = { day: 'numeric', month: 'long', year: 'numeric' };
+    document.getElementById('agenda-date-text').innerText = tanggalObj.toLocaleDateString('id-ID', opsiTgl);
+
+    const eventHarian = eventTampil.filter(ev => {
+      let eventStart = ev.start;
+      let eventEnd = ev.end || ev.start;
+      return (targetStr >= eventStart && targetStr < eventEnd) || (targetStr === eventStart);
+    });
+
+    document.getElementById('agenda-count-text').innerText = `${eventHarian.length} jadwal ditemukan`;
+    const container = document.getElementById('agenda-list-container');
+    container.innerHTML = ''; 
+
+    if (eventHarian.length === 0) {
+      container.innerHTML = `<div class="p-4 text-center text-muted"><i class="fas fa-calendar-times mb-2 fs-3 text-light"></i><br><i>Tidak ada jadwal.</i></div>`;
+      return;
+    }
+
+    eventHarian.forEach(ev => {
+      const uID = 'evt_' + Math.random().toString(36).substr(2, 9);
+      window.dataPopUpMemori[uID] = { ...ev.extendedProps, title: ev.title };
+      let s = getEventStyle(ev.extendedProps.verifULT, ev.extendedProps.verifKAUR);
+      
+      const itemHtml = `
+        <div class="agenda-item" style="background-color: ${s.bg}; border-left-color: ${s.border}; color: ${s.text};" onclick="bukaModalDetail(window.dataPopUpMemori['${uID}'])">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-bold" style="color: ${s.text}; opacity: 0.9;"><i class="far fa-clock"></i> ${window.dataPopUpMemori[uID].jamMulai} - ${window.dataPopUpMemori[uID].jamSelesai}</span>
+          </div>
+          <h6 class="mb-2 fw-bold" style="font-size: 0.95rem; line-height: 1.4; color: ${s.text};">${window.dataPopUpMemori[uID].title}</h6>
+          <div class="small mt-2" style="color: ${s.text}; opacity: 0.8;">
+            <i class="fas fa-map-marker-alt"></i> ${window.dataPopUpMemori[uID].ruangan}
+          </div>
+        </div>
+      `;
+      container.innerHTML += itemHtml;
+    });
+  }
+
+  function bukaModalLogin() {
+    let elDetail = document.getElementById('modalDetail');
+    if(elDetail) {
+       let mDetail = bootstrap.Modal.getInstance(elDetail);
+       if(mDetail) mDetail.hide();
+    }
+    
+    document.getElementById('login-user').value = '';
+    document.getElementById('login-pass').value = '';
+    document.getElementById('login-alert').style.display = 'none';
+    
+    var modalLogin = new bootstrap.Modal(document.getElementById('modalLogin'));
+    modalLogin.show();
+  }
+
+  function eksekusiLogin() {
+    let u = document.getElementById('login-user').value;
+    let p = document.getElementById('login-pass').value;
+    let alertBox = document.getElementById('login-alert');
+    let btn = document.getElementById('btn-login-submit');
+
+    if (!u || !p) {
+      alertBox.innerText = "Isi Kode User dan Password!";
+      alertBox.style.display = 'block';
+      return;
+    }
+
+    btn.innerText = "Memeriksa...";
+    btn.disabled = true;
+
+    google.script.run.withSuccessHandler(function(res) {
+      btn.innerText = "MASUK";
+      btn.disabled = false;
+      
+      if (res.success) {
+        bootstrap.Modal.getInstance(document.getElementById('modalLogin')).hide();
+        currentUserRole = res.role; 
+        
+        if (window.activePopupData) {
+           setTimeout(() => { bukaModalDetail(window.activePopupData); }, 400);
+        }
+      } else {
+        alertBox.innerText = res.message;
+        alertBox.style.display = 'block';
+      }
+    }).loginPetugas(u, p);
+  }
+</script>
