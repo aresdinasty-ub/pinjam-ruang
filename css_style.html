@@ -6,8 +6,24 @@
     font-family: 'Google Sans', 'Product Sans', sans-serif !important; 
     background-color: #ffffff; 
     color: #333; 
-    padding: 20px; 
-    overflow-x: hidden; 
+    padding: 0 20px 20px 20px; /* Padding atas 0 agar sticky menempel rapat di atas */
+    overflow-x: clip; /* Pengganti hidden agar position: sticky berfungsi normal */
+  }
+  /* Wrapper Sticky untuk Header + Filter Panel */
+  .sticky-header-wrapper {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    background-color: #ffffff;
+    padding-top: 15px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #eaedf1;
+  }
+
+  /* Hapus margin bawah berlebih pada filter-panel karena sudah diatur wrapper */
+  .sticky-header-wrapper .filter-panel {
+    margin-bottom: 0;
   }
 
   .table, .btn, .modal-title, .form-select, .badge, h4, h5, h6 {
@@ -74,9 +90,59 @@
   .badge-clickable { cursor: pointer; transition: opacity 0.2s; }
   .badge-clickable:hover { opacity: 0.8; }
 
+
+  /* Membuat Kalender dapat digulir secara mandiri & sejajar dengan panel Agenda */
+  #calendar {
+    height: calc(100vh - 195px);
+    min-height: 500px;
+    overflow-y: auto;
+    position: relative;
+  }
+
+  /* Menjaga navigasi bulan (< November 2026 >) tetap terlihat saat kalender digulir */
+  #calendar .fc-header-toolbar {
+    position: sticky;
+    top: -16px;
+    z-index: 10;
+    background-color: #ffffff;
+    padding: 10px 0;
+    margin-bottom: 10px !important;
+    border-bottom: 1px solid #f1f4f9;
+  }
+
+  /* Menyejajarkan tinggi panel Agenda kanan dengan tinggi Kalender */
+  .agenda-card {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 195px);
+    min-height: 500px;
+  }
+
+  #agenda-list-container {
+    flex: 1;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* Memperhalus tampilan scrollbar pada Kalender & Agenda */
+  #calendar::-webkit-scrollbar,
+  #agenda-list-container::-webkit-scrollbar {
+    width: 6px;
+  }
+  #calendar::-webkit-scrollbar-thumb,
+  #agenda-list-container::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 4px;
+  }
+  #calendar::-webkit-scrollbar-thumb:hover,
+  #agenda-list-container::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+  }
+
+
   /* Media Queries Responsive */
   @media (max-width: 767px) {
-    body { padding: 5px; }
+    body { padding: 0 5px 5px 5px; }
     .main-title { font-size: 1.1rem; text-align: center; }
     .subtitle { text-align: center; }
     .agenda-card { min-height: auto; }
@@ -88,4 +154,709 @@
     .fc-toolbar-title { font-size: 1rem !important; }
     .fc-h-event { font-size: 0.65rem; }
   }
+  @media (max-width: 991px) {
+    #calendar {
+      height: 65vh;
+      min-height: 400px;
+    }
+    .agenda-card {
+      height: auto;
+      min-height: auto;
+    }
+    #agenda-list-container {
+      max-height: 50vh;
+    }
+  }
+  /* Penyesuaian Flatpickr di dalam Bootstrap input-group */
+  .input-group .flatpickr-input.form-control[readonly] {
+    background-color: #ffffff;
+    cursor: pointer;
+  }
+
+    /* Kotak Klik Informasi Umum Ruangan di Header Filter */
+  .room-info-box {
+    background-color: #f8fafc;
+    border: 1px solid #d8e2ef;
+    border-left: 4px solid #1b538e;
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .room-info-box:hover {
+    background-color: #eef4fc;
+    border-color: #1b538e;
+    box-shadow: 0 2px 6px rgba(27, 83, 142, 0.12);
+  }
+
+  /* Tombol Bulan/Minggu aktif di FullCalendar */
+  .fc-button-primary.fc-button-active {
+    background-color: #1b538e !important;
+    border-color: #1b538e !important;
+    color: #ffffff !important;
+  }
+
+  /* Memastikan Nama Kegiatan & Nama Ruang membungkus rapi di kartu agenda */
+  .agenda-title-wrap {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 767px) {
+    .room-info-box {
+      width: 100%;
+      justify-content: center;
+    }
+    .fc .fc-header-toolbar {
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+
+  /* ==========================================
+     TAMPILAN MOBILE FORMULIR (ISIAN MENURUN)
+     ========================================== */
+  @media (max-width: 767.98px) {
+    /* Header tidak menutupi area pengisian form saat scroll di HP */
+    .sticky-header-wrapper {
+      position: static;
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+
+    #view-form .card-header {
+      flex-direction: column;
+      align-items: flex-start !important;
+      gap: 10px;
+      padding: 14px 16px !important;
+    }
+
+    #view-form .card-header h5 {
+      font-size: 1rem;
+      text-align: left;
+    }
+
+    #view-form .card-body {
+      padding: 14px !important;
+      background-color: #f8f9fa;
+    }
+
+    /* Paksa semua isian dari Email, Nama Pemohon, hingga Upload menurun 1 kolom rata kiri */
+    #form-peminjaman .row {
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+      --bs-gutter-x: 0;
+      row-gap: 10px !important;
+    }
+
+    #form-peminjaman .row > [class*="col-"] {
+      flex: 0 0 100% !important;
+      max-width: 100% !important;
+      width: 100% !important;
+      text-align: left !important;
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px !important;
+    }
+
+    #form-peminjaman .form-label {
+      display: block !important;
+      width: 100%;
+      text-align: left !important;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+      color: #1e293b;
+    }
+
+    #form-peminjaman .form-control,
+    #form-peminjaman .form-select,
+    #form-peminjaman .input-group {
+      width: 100% !important;
+      text-align: left !important;
+    }
+
+    /* Tombol Batal & Kirim menumpuk penuh agar nyaman ditekan di HP */
+    #form-peminjaman .form-actions-mobile {
+      flex-direction: column-reverse !important;
+      align-items: stretch !important;
+    }
+
+    #form-peminjaman .form-actions-mobile .btn {
+      width: 100%;
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+  }
+  /* Kotak Klik Panduan di Header Filter */
+  .guide-info-box {
+    background-color: #fffdf5;
+    border: 1px solid #f5dfa0;
+    border-left: 4px solid #e69b00;
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .guide-info-box:hover {
+    background-color: #fff7db;
+    border-color: #e69b00;
+    box-shadow: 0 2px 6px rgba(230, 155, 0, 0.18);
+  }
+
+  /* Kartu Langkah di Dalam Pop-up Panduan */
+  .guide-step-card {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .guide-step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #1b538e;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Warna Tab Aktif di Pop-up Panduan */
+  #panduanTab .nav-link {
+    color: #475569;
+  }
+  #panduanTab .nav-link.active {
+    background-color: #1b538e;
+    color: #ffffff;
+  }
+
+  @media (max-width: 767px) {
+    .guide-info-box {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+  /* Kotak Informasi Kapasitas & Fasilitas di Dalam Formulir Pengajuan */
+  .form-room-info-card {
+    background-color: #f0f6ff;
+    border: 1px solid #c5daf7;
+    border-left: 4px solid #1b538e;
+  }
+
+  /* Pastikan elemen dalam kotak info tidak ikut terbungkus border ganda di mode mobile */
+  @media (max-width: 767.98px) {
+    #form-room-info-wrap {
+      padding: 0 !important;
+      border: none !important;
+      background-color: transparent !important;
+    }
+    #form-room-info-wrap .row > [class*="col-"] {
+      border: none !important;
+      background-color: transparent !important;
+      padding: 4px 0 !important;
+    }
+  }
+  /* ==========================================
+     DESAIN GARIS TEBAL ABU-ABU PANEL FILTER, PANDUAN, & INFO RUANGAN
+     ========================================== */
+  .filter-panel {
+    border: 2px solid #9ca3af !important;
+    border-radius: 8px;
+  }
+
+  .filter-panel .form-select {
+    border: 1.5px solid #9ca3af !important;
+  }
+  .filter-panel .form-select:focus {
+    border-color: #6b7280 !important;
+    box-shadow: 0 0 0 0.2rem rgba(107, 114, 128, 0.18) !important;
+  }
+
+  .guide-info-box {
+    background-color: #fffdf5;
+    border: 2px solid #9ca3af !important;
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .guide-info-box:hover {
+    background-color: #fff7db;
+    border-color: #6b7280 !important;
+    box-shadow: 0 2px 6px rgba(107, 114, 128, 0.2);
+  }
+
+  .room-info-box {
+    background-color: #f8fafc;
+    border: 2px solid #9ca3af !important;
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .room-info-box:hover {
+    background-color: #eef4fc;
+    border-color: #6b7280 !important;
+    box-shadow: 0 2px 6px rgba(107, 114, 128, 0.2);
+  }
+
+  /* Penyesuaian responsif di layar HP agar grup filter tetap rapi menumpuk */
+  @media (max-width: 767px) {
+    .filter-group-left,
+    .filter-group-right {
+      width: 100%;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 8px !important;
+    }
+    .filter-group-left > div {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 5px !important;
+    }
+  }
+
+  /* ==========================================
+     REDESAIN TAMPILAN MOBILE PROFESIONAL (<= 767px)
+     ========================================== */
+  @media (max-width: 767.98px) {
+    body {
+      padding: 0 8px 20px 8px !important;
+      background-color: #f8fafc;
+    }
+
+    /* 1. Header lebih ringkas & proporsional */
+    .sticky-header-wrapper {
+      position: static !important;
+      background-color: transparent !important;
+      padding-top: 10px !important;
+      padding-bottom: 8px !important;
+      margin-bottom: 8px !important;
+      border-bottom: none !important;
+    }
+
+    .sticky-header-wrapper > .d-flex:first-child {
+      gap: 10px !important;
+      margin-bottom: 10px !important;
+    }
+
+    .main-title {
+      font-size: 1.05rem !important;
+      line-height: 1.25;
+      letter-spacing: -0.2px;
+    }
+
+    .subtitle {
+      font-size: 0.72rem !important;
+      line-height: 1.3;
+      margin-top: 2px;
+    }
+
+    /* 2. Panel Filter ringkas: Ruangan 1 baris, Bulan & Tahun sejajar, Panduan & Info Ruang 2 kolom */
+    .filter-panel {
+      padding: 12px !important;
+      gap: 10px !important;
+      background-color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .filter-group-left {
+      gap: 8px !important;
+    }
+
+    .filter-group-left label {
+      font-size: 0.75rem !important;
+    }
+
+    /* Buat dropdown Bulan & Tahun sejajar 1 baris (Bulan lebih lebar, Tahun 95px) */
+    .filter-group-left > div:nth-child(2) {
+      display: grid !important;
+      grid-template-columns: 1fr 95px;
+      gap: 6px !important;
+    }
+
+    .filter-group-left > div:nth-child(2) > label {
+      grid-column: 1 / -1;
+    }
+
+    .filter-panel select,
+    #filter-bulan,
+    #filter-tahun,
+    #filter-ruangan {
+      min-width: 0 !important;
+      width: 100% !important;
+      font-size: 0.82rem !important;
+    }
+
+    /* Buat Panduan & Informasi Ruangan sejajar 2 kolom rapi */
+    .filter-group-right {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 8px !important;
+      width: 100%;
+    }
+
+    .guide-info-box,
+    .room-info-box {
+      padding: 8px 6px !important;
+      justify-content: center !important;
+      text-align: center;
+      gap: 6px !important;
+    }
+
+    .guide-info-box .small,
+    .room-info-box .small {
+      font-size: 0.76rem !important;
+      white-space: nowrap;
+    }
+
+    /* Sembunyikan sub-badge kecil di HP agar tombol 2 kolom tetap lega & sejajar */
+    .guide-info-box .badge,
+    .room-info-box .badge {
+      display: none !important;
+    }
+
+    /* 3. Kalender HP: hapus double scroll & rapikan toolbar jadi horizontal */
+    #calendar {
+      height: auto !important;
+      min-height: auto !important;
+      overflow-y: visible !important;
+      padding: 10px 8px !important;
+      border-radius: 10px !important;
+      border: 1px solid #e2e8f0 !important;
+    }
+
+    #calendar .fc-header-toolbar {
+      position: static !important;
+      padding: 2px 0 8px 0 !important;
+      margin-bottom: 8px !important;
+      flex-direction: column !important;
+      gap: 8px !important;
+    }
+
+    /* Perbaikan utama: < [30 Nov - 6 Des 2026] > selalu horizontal 1 baris */
+    .fc .fc-toolbar-chunk {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 8px !important;
+      width: 100%;
+    }
+
+    .fc-toolbar-title {
+      font-size: 0.92rem !important;
+      color: #1b538e;
+      white-space: nowrap;
+    }
+
+    .fc .fc-button {
+      padding: 4px 10px !important;
+      font-size: 0.78rem !important;
+      border-radius: 6px !important;
+    }
+
+    /* Header nama hari & tanggal di kalender mingguan */
+    .fc-col-header-cell {
+      padding: 4px 0 !important;
+    }
+
+    .fc-col-header-cell-cushion {
+      font-size: 0.7rem !important;
+      line-height: 1.25;
+      padding: 4px 1px !important;
+    }
+
+    /* Pill jadwal di kalender HP (tampil jam utuh tanpa terpotong '...') */
+    .fc-h-event {
+      padding: 2px 2px !important;
+      margin-bottom: 2px !important;
+      font-size: 0.65rem !important;
+      border-left-width: 3px !important;
+      border-radius: 4px !important;
+    }
+
+    .fc-daygrid-more-link {
+      font-size: 0.66rem !important;
+      font-weight: 700 !important;
+      color: #1b538e !important;
+      display: block;
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    /* 4. Panel Agenda di bawah kalender: hapus double scroll agar mulus */
+    .agenda-card {
+      height: auto !important;
+      min-height: auto !important;
+      border-radius: 10px !important;
+      border: 1px solid #e2e8f0 !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .agenda-header {
+      padding: 12px 14px !important;
+      border-radius: 10px 10px 0 0 !important;
+      font-size: 0.92rem;
+    }
+
+    #agenda-list-container {
+      max-height: none !important;
+      overflow-y: visible !important;
+      padding-bottom: 6px;
+    }
+
+    .agenda-item {
+      margin: 10px 12px !important;
+      padding: 12px 14px !important;
+      border-radius: 8px !important;
+    }
+  }
+
+  /* ==========================================
+     KARTU EVENT KALENDER 2 BARIS (DESKTOP & MOBILE)
+     ========================================== */
+  .fc-h-event {
+    border-radius: 7px !important;
+    padding: 4px 6px !important;
+    margin-bottom: 4px !important;
+    border-left-width: 4px !important;
+  }
+
+  .fc-event-2line {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.25;
+    overflow: hidden;
+  }
+
+  .fc-event-line-title {
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .fc-event-line-sub {
+    font-size: 0.66rem;
+    font-weight: 400;
+    opacity: 0.9;
+  }
+
+  /* Tombol "+4 agenda" di bawah maksimal 4 data */
+  .fc-daygrid-more-link {
+    display: block !important;
+    text-align: center;
+    background-color: #eef4fc;
+    color: #1b538e !important;
+    border: 1px solid #c5daf7;
+    border-radius: 6px;
+    padding: 2px 6px;
+    margin-top: 3px;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease;
+  }
+
+  .fc-daygrid-more-link:hover {
+    background-color: #1b538e !important;
+    color: #ffffff !important;
+  }
+
+  /* Popover FullCalendar saat "+N agenda" diklik di Desktop */
+  .fc-popover {
+    z-index: 1030 !important;
+    border-radius: 10px !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16) !important;
+    max-width: 300px;
+  }
+
+  .fc-popover-header {
+    background-color: #1b538e !important;
+    color: #ffffff !important;
+    border-radius: 9px 9px 0 0 !important;
+    padding: 6px 10px !important;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .fc-popover-close {
+    color: #ffffff !important;
+    opacity: 0.9;
+  }
+
+  /* Penyesuaian ukuran font 2 baris di layar HP agar tetap terbaca nyaman */
+  @media (max-width: 767.98px) {
+    .fc-h-event {
+      padding: 3px 4px !important;
+      margin-bottom: 3px !important;
+      border-radius: 6px !important;
+    }
+
+    .fc-event-line-title {
+      font-size: 0.64rem;
+    }
+
+    .fc-event-line-sub {
+      font-size: 0.58rem;
+    }
+
+    .fc-daygrid-more-link {
+      font-size: 0.62rem !important;
+      padding: 2px 3px;
+    }
+  }
+/* ==========================================
+     UPDATE TAMPILAN KALENDER:
+     1. BARIS HARI (SEN-MIN) TETAP/STICKY TIDAK IKUT BERGULIR
+     2. TANGGAL DI TENGAH, TEBAL, & WARNA SENADA TEMA FIA UB
+     ========================================== */
+
+  /* Hilangkan padding atas #calendar di desktop agar sticky menempel rapat tanpa celah */
+  @media (min-width: 768px) {
+    #calendar {
+      padding-top: 0 !important;
+    }
+
+    #calendar .fc-header-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 12;
+      height: 54px;
+      box-sizing: border-box;
+      background-color: #ffffff;
+      padding: 10px 0;
+      margin-bottom: 0 !important;
+      border-bottom: 1px solid #d6e4f5;
+      flex-wrap: nowrap;
+    }
+
+    /* Baris Sen, Sel, Rab, Kam, Jum, Sab, Min membeku tepat di bawah toolbar bulan */
+    #calendar .fc-scrollgrid-section-header > th,
+    #calendar .fc-scrollgrid-section-header.fc-scrollgrid-section-sticky > * {
+      position: sticky !important;
+      top: 53px !important; /* 1px overlap mencegah celah tipis saat zoom browser */
+      z-index: 11 !important;
+      background-color: #eef4fc !important;
+      box-shadow: 0 2px 4px rgba(27, 83, 142, 0.08);
+    }
+  }
+
+  /* Tampilan Header Nama Hari (Sen - Min) senada tema biru FIA UB */
+  .fc-col-header-cell {
+    background-color: #eef4fc !important;
+    border-color: #d6e4f5 !important;
+    padding: 9px 0 !important;
+  }
+
+  .fc-col-header-cell-cushion {
+    color: #1b538e !important;
+    font-weight: 700 !important;
+    font-size: 0.85rem;
+    letter-spacing: 0.3px;
+    text-decoration: none !important;
+  }
+
+  .fc-day-sun .fc-col-header-cell-cushion {
+    color: #dc3545 !important;
+  }
+
+  /* Posisi Angka Tanggal di Tengah (Center) */
+  .fc .fc-daygrid-day-top {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 5px 4px 4px 4px;
+  }
+
+  /* Gaya Tanggal: Tebal & Warna Badge Senada Tema */
+  .fc-daygrid-day-number {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 26px;
+    padding: 0 8px !important;
+    border-radius: 999px;
+    background-color: #e8f0fa;
+    color: #1b538e !important;
+    border: 1px solid #c5daf7;
+    font-weight: 700 !important;
+    font-size: 0.82rem;
+    line-height: 1;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .fc-daygrid-day-number:hover {
+    background-color: #d4e4f7;
+    transform: scale(1.05);
+  }
+
+  /* Warna Tanggal Hari Minggu (Merah Lembut Senada) */
+  .fc-day-sun .fc-daygrid-day-number {
+    background-color: #fdecef;
+    color: #c81e30 !important;
+    border: 1px solid #f5c2c7;
+  }
+
+  .fc-day-sun .fc-daygrid-day-number:hover {
+    background-color: #fad7dd;
+  }
+
+  /* Sorotan Sel & Tanggal Hari Ini (Biru Utama FIA UB) */
+  .fc-day-today {
+    background-color: #f4f8ff !important;
+  }
+
+  .fc-day-today .fc-daygrid-day-number {
+    background-color: #1b538e !important;
+    color: #ffffff !important;
+    border: 1px solid #1b538e !important;
+    width: auto !important;
+    min-width: 28px;
+    height: 26px;
+    margin: 0 !important;
+    box-shadow: 0 2px 6px rgba(27, 83, 142, 0.32);
+  }
+
+  /* Jika Hari Ini kebetulan Hari Minggu */
+  .fc-day-today.fc-day-sun .fc-daygrid-day-number {
+    background-color: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(220, 53, 69, 0.32);
+  }
+
+  /* Penyesuaian Mobile (<= 767px): Baris Hari tetap menempel di atas layar saat scroll */
+  @media (max-width: 767.98px) {
+    #calendar .fc-scrollgrid-section-header > th,
+    #calendar .fc-scrollgrid-section-header.fc-scrollgrid-section-sticky > * {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 11 !important;
+      background-color: #eef4fc !important;
+      box-shadow: 0 2px 4px rgba(27, 83, 142, 0.1);
+    }
+
+    .fc-daygrid-day-number {
+      min-width: 24px;
+      height: 22px;
+      padding: 0 6px !important;
+      font-size: 0.72rem;
+    }
+
+    .fc-day-today .fc-daygrid-day-number {
+      min-width: 24px;
+      height: 22px;
+    }
+  }
+
 </style>
