@@ -9,44 +9,107 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css' rel='stylesheet' />
+
+    <!-- Flatpickr CSS (Date & Time Picker) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     
     <!-- Memanggil CSS Modular -->
     <?!= include('css_style'); ?>
   </head>
   <body>
 
-    <div class="container-fluid px-2 px-md-4 py-3">
-      <!-- HEADER (Responsive Setup) -->
-      <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4 gap-3">
-        <div class="text-center text-md-start">
-          <h4 class="main-title mb-0">JADWAL PEMINJAMAN RUANGAN</h4>
-          <div class="subtitle">FAKULTAS ILMU ADMINISTRASI</div>
-          <div class="subtitle">UNIVERSITAS BRAWIJAYA</div>
-        </div>
+    <div class="container-fluid px-2 px-md-4 pb-3">
+      
+      <!-- ========================================== -->
+      <!-- STICKY HEADER (JUDUL + TOMBOL + FILTER)    -->
+      <!-- ========================================== -->
+      <div class="sticky-header-wrapper">
         
-        <!-- BUTTON -->
-        <div class="btn-group w-100 w-md-auto" style="max-width: 300px;">
-          <button id="btn-list" class="btn btn-outline-secondary w-50" onclick="switchView('list')"><i class="fas fa-list"></i> LIST</button>
-          <button id="btn-calendar" class="btn btn-secondary w-50" onclick="switchView('calendar')"><i class="fas fa-calendar-alt"></i> KALENDER</button>
+        <!-- BARIS 1: JUDUL & AKSI -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-3 gap-3">
+          <div class="text-center text-md-start">
+            <h4 class="main-title mb-0">JADWAL PEMINJAMAN RUANGAN</h4>
+            <div class="subtitle">FAKULTAS ILMU ADMINISTRASI - UNIVERSITAS BRAWIJAYA</div>
+          </div>
+          
+          <div class="d-flex flex-column align-items-center align-items-md-end gap-2">
+            <!-- INFO AKUN SSO -->
+            <div id="user-sso-badge" class="small text-muted">
+              <i class="fas fa-spinner fa-spin me-1"></i> Memeriksa sesi SSO...
+            </div>
+
+            <!-- TOMBOL VIEW & REFRESH -->
+            <div class="d-flex gap-2 flex-wrap justify-content-center">
+              <button id="btn-refresh" class="btn btn-outline-primary btn-sm" onclick="refreshDataOtomatis(true)" title="Muat Ulang Data">
+                <i class="fas fa-sync-alt"></i>
+              </button>
+              <button id="btn-form" class="btn btn-primary btn-sm px-3 fw-bold" onclick="switchView('form')">
+                <i class="fas fa-plus-circle me-1"></i> AJUKAN PEMINJAMAN
+              </button>
+              <div class="btn-group">
+                <button id="btn-list" class="btn btn-outline-secondary btn-sm px-3" onclick="switchView('list')">
+                  <i class="fas fa-list me-1"></i> LIST
+                </button>
+                <button id="btn-calendar" class="btn btn-secondary btn-sm px-3" onclick="switchView('calendar')">
+                  <i class="fas fa-calendar-alt me-1"></i> KALENDER
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BARIS 2: FILTER PANEL (KIRI: RUANGAN & BULAN | KANAN: PANDUAN & INFO RUANGAN) -->
+        <div id="panel-filter-utama" class="filter-panel d-flex flex-row flex-wrap align-items-center justify-content-between gap-3">
+          
+          <!-- KIRI: Filter Ruangan diikuti Filter Bulan & Tahun -->
+          <div class="d-flex flex-wrap align-items-center gap-3 filter-group-left">
+            <!-- Filter Ruangan -->
+            <div class="d-flex align-items-center gap-2">
+              <label class="fw-bold text-muted small mb-0">Ruangan:</label>
+              <select id="filter-ruangan" class="form-select form-select-sm">
+                <option value="semua">-- Semua Ruangan --</option>
+              </select>
+            </div>
+
+            <!-- Filter Bulan & Tahun -->
+            <div class="d-flex align-items-center gap-2">
+              <label class="fw-bold text-muted small mb-0">Bulan:</label>
+              <select id="filter-bulan" class="form-select form-select-sm"></select>
+              <select id="filter-tahun" class="form-select form-select-sm"></select>
+            </div>
+          </div>
+
+          <!-- KANAN: Box Panduan & Box Informasi Ruangan -->
+          <div class="d-flex flex-wrap align-items-center gap-2 justify-content-md-end filter-group-right">
+            <!-- Box Klik Panduan -->
+            <div id="guide-info-box" class="guide-info-box d-flex align-items-center gap-2"
+                 role="button" data-bs-toggle="modal" data-bs-target="#modalPanduan"
+                 title="Klik untuk membuka panduan peminjaman ruangan">
+              <i class="fas fa-book-open text-warning"></i>
+              <span class="small fw-bold text-dark">Panduan</span>
+              <span class="badge bg-warning bg-opacity-25 text-dark border border-warning border-opacity-50" style="font-size: 0.7rem;">
+                Alur &amp; Status
+              </span>
+            </div>
+
+            <!-- Kotak Klik Informasi Umum Semua Ruangan -->
+            <div id="room-info-box" class="room-info-box d-flex align-items-center gap-2"
+                 role="button" onclick="bukaModalInfoRuanganUmum()"
+                 title="Klik untuk melihat kapasitas & fasilitas seluruh ruangan">
+              <i class="fas fa-info-circle text-primary"></i>
+              <span class="small fw-bold text-dark">Informasi Ruangan</span>
+              <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style="font-size: 0.7rem;">
+                Kapasitas &amp; Fasilitas
+              </span>
+            </div>
+          </div>
         </div>
       </div>
+      <!-- AKHIR STICKY HEADER -->
 
-      <!-- FILTER PANEL (Tanpa Icon di Label) -->
-      <div class="filter-panel d-flex flex-row flex-wrap align-items-center justify-content-between">
-        <div class="d-flex align-items-center gap-2">
-          <label class="fw-bold text-muted small mb-0">Bulan:</label>
-          <select id="filter-bulan" class="form-select form-select-sm"></select>
-          <select id="filter-tahun" class="form-select form-select-sm"></select>
-        </div>
-        <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
-          <label class="fw-bold text-muted small mb-0">Ruangan:</label>
-          <select id="filter-ruangan" class="form-select form-select-sm">
-            <option value="semua">-- Semua Ruangan --</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- WRAPPER KALENDER -->
+      <!-- ========================================== -->
+      <!-- 1. WRAPPER KALENDER & AGENDA               -->
+      <!-- ========================================== -->
       <div class="row g-3" id="view-calendar">
         <div class="col-lg-9 col-md-12 mb-3">
           <div id='calendar' class="bg-white p-2 p-md-3 rounded shadow-sm border border-light"></div>
@@ -64,7 +127,9 @@
         </div>
       </div>
 
-      <!-- WRAPPER LIST VIEW (TABEL) -->
+      <!-- ========================================== -->
+      <!-- 2. WRAPPER LIST VIEW (TABEL)               -->
+      <!-- ========================================== -->
       <div class="row g-3" id="view-list" style="display: none;">
         <div class="col-12">
           <div class="card shadow-sm border-0">
@@ -88,36 +153,270 @@
         </div>
       </div>
 
-    </div>
+      <!-- ========================================== -->
+      <!-- 3. WRAPPER FORMULIR PENGAJUAN MANDIRI      -->
+      <!-- ========================================== -->
+      <div class="row justify-content-center" id="view-form" style="display: none;">
+        <div class="col-lg-8 col-md-10 col-12">
+          <div class="card shadow-sm border-0">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center" style="background-color: #1b538e; color: white;">
+              <h5 class="mb-0 fw-bold"><i class="fas fa-file-signature me-2"></i>Formulir Pengajuan Peminjaman Ruangan</h5>
+              <button type="button" class="btn btn-outline-light btn-sm" onclick="switchView('calendar')">
+                <i class="fas fa-arrow-left me-1"></i> Kembali ke Kalender
+              </button>
+            </div>
+            <div class="card-body p-4">
+              <!-- Area Pesan Error / Bentrok -->
+              <div id="form-alert-box" class="alert alert-danger d-none" role="alert"></div>
 
-    <!-- MODAL POP-UP DETAIL -->
+              <form id="form-peminjaman" onsubmit="handleSubmitFormulir(event)">
+               
+               <!-- CATATAN SARAN EMAIL UB -->
+               <div class="col-12">
+                 <div class="alert alert-info py-2 px-3 mb-0 small d-flex align-items-start gap-2" role="alert">
+                   <i class="fas fa-info-circle mt-1 flex-shrink-0"></i>
+                   <div>
+                     <strong>Informasi Login Email:</strong> Pengajuan wajib menggunakan akun email <strong>@ub.ac.id</strong> / <strong>@student.ub.ac.id</strong> atau <strong>@gmail.com</strong>.
+                     <span class="text-primary fw-semibold">Disarankan menggunakan email UB (@ub.ac.id / @student.ub.ac.id)</span> agar terdeteksi otomatis oleh sistem dan mempercepat proses verifikasi ULT.
+                   </div>
+                 </div>
+               </div>
+
+               <!-- EMAIL PENGAJU -->
+               <div class="col-12">
+                 <label class="form-label small fw-bold">
+                   Email Pemohon <span class="text-danger">*</span>
+                   <span id="badge-email-sso" class="badge bg-success ms-1 d-none">Terdeteksi Otomatis (SSO UB)</span>
+                 </label>
+                 <input type="email" id="frm-email" class="form-control"
+                        placeholder="Masukkan email @ub.ac.id / @student.ub.ac.id / @gmail.com" required>
+                 <div id="help-email-form" class="form-text small text-muted">
+                   Gunakan email aktif UB atau Gmail Anda untuk pencatatan bukti pengajuan.
+                 </div>
+               </div>
+                
+                
+                
+                <div class="row g-3">
+                  <!-- DATA PEMOHON -->
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Nama Pemohon <span class="text-danger">*</span></label>
+                    <input type="text" id="frm-pemohon" class="form-control" placeholder="Nama lengkap pemohon" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">NIM / NIK / NIP <span class="text-danger">*</span></label>
+                    <input type="text" id="frm-nim-nik-nip" class="form-control"
+                           inputmode="numeric" pattern="[0-9]{10,18}" minlength="10" maxlength="18"
+                           title="Masukkan angka sebanyak 10 sampai 18 digit"
+                           placeholder="Angka 10-18 digit"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">No. HP / WhatsApp <span class="text-danger">*</span></label>
+                    <input type="text" id="frm-no-hp" class="form-control"
+                           inputmode="numeric" pattern="[0-9]{10,13}" minlength="10" maxlength="13"
+                           title="Masukkan nomor HP berupa angka 10 sampai 13 digit"
+                           placeholder="Contoh: 081234567890 (10-13 digit)"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Pemohon/Organisasi/Unit <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <select id="frm-organisasi" class="form-select">
+                      <option value="">-- Kosongkan / Tidak Ada --</option>
+                    </select>
+                  </div>
+
+                  <!-- DATA KEGIATAN -->
+                  <div class="col-md-8">
+                    <label class="form-label small fw-bold">Jenis Kegiatan <span class="text-danger">*</span></label>
+                    <select id="frm-jenis-kegiatan" class="form-select" required>
+                      <option value="" selected disabled>-- Pilih Jenis Kegiatan --</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-bold">Jumlah Peserta <span class="text-danger">*</span></label>
+                    <input type="number" id="frm-jumlah-peserta" class="form-control" min="1" step="1" placeholder="Contoh: 50" required>
+                  </div>
+
+                  <div class="col-12">
+                    <label class="form-label small fw-bold">Nama Kegiatan <span class="text-danger">*</span></label>
+                    <input type="text" id="frm-kegiatan" class="form-control" placeholder="Tuliskan nama kegiatan secara lengkap" required>
+                  </div>
+
+                  <!-- DATA RUANGAN & WAKTU -->
+                  <div class="col-md-8">
+                    <label class="form-label small fw-bold">Ruangan <span class="text-danger">*</span></label>
+                    <select id="frm-ruangan" class="form-select" required onchange="tampilkanInfoRuangDiForm()">
+                      <option value="" selected disabled>-- Pilih Ruangan --</option>
+                    </select>
+                  </div>
+
+                  <div class="col-md-4">
+                    <label class="form-label small fw-bold">Nomor Ruang Kelas <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="text" id="frm-no-kelas" class="form-control" placeholder="Contoh: 3.3, 3.4">
+                  </div>
+
+                  <!-- KOTAK INFO KAPASITAS & FASILITAS RUANGAN TERPILIH -->
+                  <div class="col-12 d-none" id="form-room-info-wrap">
+                    <div class="form-room-info-card p-3 rounded-3">
+                      <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="fas fa-building text-primary"></i>
+                        <span class="small fw-bold" style="color: #1b538e;" id="form-room-info-nama">Informasi Ruangan</span>
+                      </div>
+                      <div class="row g-2 small">
+                        <div class="col-sm-4">
+                          <span class="text-muted d-block" style="font-size: 0.75rem;">Kapasitas Ruang</span>
+                          <span class="fw-bold text-dark" id="form-room-info-kapasitas">-</span>
+                        </div>
+                        <div class="col-sm-8">
+                          <span class="text-muted d-block" style="font-size: 0.75rem;">Fasilitas Tersedia</span>
+                          <span class="fw-semibold text-dark" id="form-room-info-fasilitas">-</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>     
+
+                  <!-- <div class="col-md-4">
+                    <label class="form-label small fw-bold">Nomor Ruang Kelas <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="text" id="frm-no-kelas" class="form-control" placeholder="Contoh: 3.3, 3.4">
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-bold">Nomor Ruang Kelas <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="text" id="frm-no-kelas" class="form-control" placeholder="Contoh: 3.3, 3.4">
+                  </div>
+                  --->
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Tanggal Mulai <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input type="text" id="frm-tgl-mulai" class="form-control bg-white" placeholder="Pilih tanggal (dd Mmm yyyy)" required>
+                      <span class="input-group-text bg-white text-muted"><i class="far fa-calendar-alt"></i></span>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Tanggal Selesai <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input type="text" id="frm-tgl-akhir" class="form-control bg-white" placeholder="Pilih tanggal (dd Mmm yyyy)" required>
+                      <span class="input-group-text bg-white text-muted"><i class="far fa-calendar-alt"></i></span>
+                    </div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Jam Mulai <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input type="text" id="frm-jam-mulai" class="form-control bg-white" placeholder="HH:MM (contoh: 08:00)" required>
+                      <span class="input-group-text bg-white text-muted"><i class="far fa-clock"></i></span>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold">Jam Selesai <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input type="text" id="frm-jam-selesai" class="form-control bg-white" placeholder="HH:MM (contoh: 16:00)" required>
+                      <span class="input-group-text bg-white text-muted"><i class="far fa-clock"></i></span>
+                    </div>
+                  </div>
+                  <!-- 02122026 -->
+                  <div class="col-12">
+                    <label class="form-label small fw-bold">Sarana dan Prasarana yang Dibutuhkan <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <textarea id="frm-sarana-prasarana" class="form-control" rows="2"
+                              maxlength="500"
+                              placeholder="Cek Informasi Ruangan (kosongkan jika tidak ada tambahan)"></textarea>
+                  </div>
+                  
+                  <div class="col-12">
+                    <label class="form-label small fw-bold">Upload Bukti Dukung/Proposal/Surat Izin Kegiatan <span class="text-muted fw-normal">(PDF / Gambar, maks. 5 MB)</span></label>
+                    <input type="file" id="frm-bukti" class="form-control" accept=".pdf,image/*">
+                  </div>
+                </div>
+
+                <hr class="my-4">
+                <!-- 02122026 -->                
+                <!-- 
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-outline-secondary px-4" onclick="switchView('calendar')">Batal</button>
+                  <button type="submit" id="btn-submit-form" class="btn btn-primary px-4 fw-bold">
+                    <i class="fas fa-paper-plane me-1"></i> Kirim Pengajuan & Simpan PDF
+                  </button>
+                </div>
+                -->
+
+                <div class="d-flex justify-content-end gap-2 form-actions-mobile">
+                <button type="button" class="btn btn-outline-secondary px-4" onclick="switchView('calendar')">Batal</button>
+                <button type="submit" id="btn-submit-form" class="btn btn-primary px-4 fw-bold">
+                 <i class="fas fa-paper-plane me-1"></i> Kirim Pengajuan & Simpan PDF
+                </button>
+             </div>
+
+              </form>
+
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div> <!-- AKHIR CONTAINER-FLUID -->
+
+    <!-- ========================================== -->
+    <!-- MODAL POP-UP DETAIL KEGIATAN               -->
+    <!-- ========================================== -->
     <div class="modal fade" id="modalDetail" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg">
           <div class="modal-header" style="background-color: #1b538e; color: white;">
-            <h5 class="modal-title fw-bold"><i class="fas fa-door-open me-2"></i><span id="mdl-ruangan">Ruangan</span></h5>
+            <h5 class="modal-title fw-bold d-flex align-items-center">
+              <!-- Ikon Ruang Kelas / Rapat (SVG) -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 64 64" class="me-2 flex-shrink-0" aria-hidden="true">
+                <circle cx="32" cy="32" r="30" fill="#ffffff" fill-opacity="0.18" stroke="#ffffff" stroke-width="2"/>
+                <path d="M18 16 H46 V32" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M18 16 V32" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="32" cy="24" r="4.5" fill="#ffffff"/>
+                <path d="M25 36 C25 31.5 28 29.5 32 29.5 C36 29.5 39 31.5 39 36 Z" fill="#ffffff"/>
+                <circle cx="19" cy="31" r="4.2" fill="#ffffff"/>
+                <path d="M13 43 C13 38 16 36 19.5 36 C22.5 36 24.5 37.5 25.5 40.5 L28 40.5 L28 43.5 L23.5 43.5 L23.5 50 L19.5 50 L19.5 44.5 L15 44.5 C13.8 44.5 13 43.8 13 43 Z" fill="#ffffff"/>
+                <circle cx="45" cy="31" r="4.2" fill="#ffffff"/>
+                <path d="M51 43 C51 38 48 36 44.5 36 C41.5 36 39.5 37.5 38.5 40.5 L36 40.5 L36 43.5 L40.5 43.5 L40.5 50 L44.5 50 L44.5 44.5 L49 44.5 C50.2 44.5 51 43.8 51 43 Z" fill="#ffffff"/>
+                <rect x="26" y="40.5" width="12" height="2.2" rx="1" fill="#ffffff"/>
+              </svg>
+              <span id="mdl-nosurat-header">Nomor Surat</span>
+            </h5>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
           </div>
           <div class="modal-body p-4">
             <div class="table-responsive">
               <table class="table table-sm table-borderless mb-0">
-                <tr><td width="35%" class="text-muted small text-nowrap">Tgl Pengajuan</td><td width="5%">:</td><td id="mdl-pengajuan" class="fw-bold small"></td></tr>
-                <tr><td class="text-muted small">Pemohon</td><td>:</td><td id="mdl-pemohon" class="fw-bold small"></td></tr>
-                <tr><td class="text-muted small">Organisasi</td><td>:</td><td id="mdl-organisasi" class="fw-bold small"></td></tr>
-                <tr><td class="text-muted small">Kegiatan</td><td>:</td><td id="mdl-kegiatan" class="fw-bold text-primary"></td></tr>
-                <tr><td class="text-muted small">Tanggal</td><td>:</td><td id="mdl-tgl" class="fw-bold small"></td></tr>
-                <tr><td class="text-muted small">Jam</td><td>:</td><td id="mdl-jam" class="fw-bold small"></td></tr>
-                <tr><td class="text-muted small align-middle">Bukti Dukung</td><td>:</td><td id="mdl-bukti"></td></tr>
+                <tr><td width="32%" class="text-muted small text-nowrap">Nama Pemohon</td><td width="3%">:</td><td id="mdl-pemohon" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small text-nowrap align-middle">Nomor HP Pemohon</td><td class="align-middle">:</td><td id="mdl-nohp" class="small"></td></tr>
+                <tr><td class="text-muted small align-middle">Ruangan</td><td class="align-middle">:</td><td id="container-mdl-ruangan" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small">Nama Kegiatan</td><td>:</td><td id="mdl-kegiatan" class="fw-bold text-primary"></td></tr>
+                <tr><td class="text-muted small text-nowrap">Pemohon/Organisasi</td><td>:</td><td id="mdl-organisasi" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small text-nowrap">Tanggal Kegiatan</td><td>:</td><td id="mdl-tgl" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small text-nowrap">Jam Kegiatan</td><td>:</td><td id="mdl-jam" class="fw-bold small"></td></tr>
+                <tr><td class="text-muted small align-top">Sarana &amp; Prasarana</td><td class="align-top">:</td><td id="mdl-sarana" class="small fw-semibold"></td></tr>
+                <tr><td class="text-muted small align-middle">Bukti Dukung</td><td class="align-middle">:</td><td id="mdl-bukti"></td></tr>
+                <tr><td class="text-muted small align-middle">Formulir PDF</td><td class="align-middle">:</td><td id="mdl-pdf"></td></tr>
+                <tr><td class="text-muted small align-top">Catatan / Keterangan</td><td class="align-top">:</td><td id="mdl-catatan" class="small text-secondary" style="white-space: pre-line;"></td></tr>
+                <tr><td class="text-muted small text-nowrap">Tgl Pengajuan</td><td>:</td><td id="mdl-pengajuan" class="fw-bold small"></td></tr>
                 <tr><td colspan="3"><hr class="my-2 text-muted"></td></tr>
                 <tr>
-                  <td class="text-muted small align-middle">Verifikasi ULT</td><td>:</td>
+                  <td class="text-muted small align-middle">Verifikasi ULT</td><td class="align-middle">:</td>
                   <td id="container-verif-ult"></td>
                 </tr>
                 <tr>
-                  <td class="text-muted small align-middle">Verifikasi KAUR</td><td>:</td>
+                  <td class="text-muted small align-middle">Validasi KAUR</td><td class="align-middle">:</td>
                   <td id="container-verif-kaur"></td>
                 </tr>
               </table>
+            </div>
+
+            <!-- BOX INPUT CATATAN DINAMIS -->
+            <div id="box-input-catatan" class="mt-3 p-3 bg-light border rounded" style="display: none;">
+              <label id="lbl-input-catatan" class="form-label small fw-bold text-danger mb-1">Masukkan Catatan / Alasan:</label>
+              <textarea id="txt-input-catatan" class="form-control form-control-sm mb-2" rows="2" placeholder="Tuliskan keterangan yang jelas..."></textarea>
+              <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="batalUbahStatusDenganCatatan()">Batal</button>
+                <button type="button" id="btn-simpan-catatan" class="btn btn-primary btn-sm" onclick="konfirmasiSimpanStatus()">Simpan Perubahan</button>
+              </div>
             </div>
           </div>
           <div class="modal-footer bg-light p-2 border-top-0">
@@ -127,25 +426,298 @@
       </div>
     </div>
 
-    <!-- MODAL LOGIN PETUGAS -->
-    <div class="modal fade" id="modalLogin" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-      <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content shadow">
-          <div class="modal-header bg-dark text-white py-2">
-            <h6 class="modal-title fw-bold"><i class="fas fa-user-shield me-2"></i>Login Petugas</h6>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="if(window.activePopupData) bukaModalDetail(window.activePopupData);"></button>
+
+    <!-- ========================================== -->
+    <!-- MODAL NOTIFIKASI PROFESIONAL (PENGGANTI ALERT) -->
+    <!-- ========================================== -->
+    <div class="modal fade" id="modalNotifikasi" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+      <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+          <div id="notif-top-bar" style="height: 6px; background-color: #198754;"></div>
+          <div class="modal-body text-center p-4">
+            <!-- Ikon Status -->
+            <div id="notif-icon-wrap" class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                 style="width: 68px; height: 68px; background-color: #d1e7dd; color: #198754; font-size: 2rem;">
+              <i id="notif-icon" class="fas fa-check"></i>
+            </div>
+
+            <!-- Judul & Pesan -->
+            <h5 id="notif-title" class="fw-bold mb-2" style="color: #1b538e;">Berhasil</h5>
+            <p id="notif-message" class="text-muted small mb-3"></p>
+
+            <!-- Kotak Nomor Surat (Muncul saat Pengajuan Berhasil) -->
+            <div id="notif-nosurat-box" class="bg-light border rounded-3 py-2 px-3 mb-3 d-none">
+              <div class="text-muted" style="font-size: 0.72rem; letter-spacing: 0.5px;">NOMOR SURAT PENGAJUAN</div>
+              <div id="notif-nosurat-val" class="fw-bold fs-6" style="color: #1b538e;">-</div>
+            </div>
+
+            <!-- Tombol Aksi -->
+            <div class="d-grid gap-2 mt-3">
+              <a id="notif-btn-pdf" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-danger btn-sm py-2 fw-bold d-none">
+                <i class="fas fa-file-pdf me-1"></i> Buka / Unduh Formulir PDF
+              </a>
+              <button type="button" id="notif-btn-ok" class="btn btn-primary py-2 fw-bold" data-bs-dismiss="modal">
+                OK
+              </button>
+            </div>
           </div>
-          <div class="modal-body">
-            <div id="login-alert" class="alert alert-danger p-2 small mb-3" style="display:none;"></div>
-            <div class="mb-2">
-              <label class="form-label small fw-bold">Kode User</label>
-              <input type="text" id="login-user" class="form-control form-control-sm" placeholder="Masukkan ID">
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL INFORMASI UMUM SEMUA RUANGAN         -->
+    <!-- ========================================== -->
+    <div class="modal fade" id="modalInfoRuangan" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+          <div class="modal-header" style="background-color: #1b538e; color: white;">
+            <h5 class="modal-title fw-bold">
+              <i class="fas fa-building me-2"></i>Informasi Umum Ruangan (Kapasitas &amp; Fasilitas)
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+
+          <div class="modal-body p-4" id="modal-info-ruang-body">
+            <!-- Notifikasi Inline Hasil Simpan -->
+            <div id="alert-info-ruang" class="alert d-none py-2 small mb-3" role="alert"></div>
+
+            <!-- PANEL EDIT KHUSUS SUPERADMIN (Tersembunyi sampai tombol Edit diklik) -->
+            <div id="panel-edit-info-ruang" class="card border-primary mb-3 shadow-sm d-none">
+              <div class="card-header bg-primary bg-opacity-10 py-2 d-flex justify-content-between align-items-center">
+                <span class="small fw-bold text-primary"><i class="fas fa-edit me-1"></i> Edit Informasi Ruangan (SuperAdmin)</span>
+                <button type="button" class="btn-close btn-sm" onclick="tutupPanelEditInfoRuang()" aria-label="Tutup"></button>
+              </div>
+              <form onsubmit="simpanEditInfoRuang(event)">
+                <div class="card-body p-3">
+                  <div class="row g-2">
+                    <div class="col-md-7">
+                      <label class="form-label small fw-bold text-muted mb-1">Nama Ruangan</label>
+                      <input type="text" id="edit-info-ruangan" class="form-control form-control-sm bg-light fw-bold" readonly>
+                    </div>
+                    <div class="col-md-5">
+                      <label class="form-label small fw-bold mb-1">Kapasitas Ruang</label>
+                      <input type="text" id="edit-info-kapasitas" class="form-control form-control-sm" placeholder="Contoh: 100 Orang">
+                    </div>
+                    <div class="col-12 mt-2">
+                      <label class="form-label small fw-bold mb-1">Pilih Cepat Fasilitas</label>
+                      <div class="d-flex flex-wrap gap-3 small mb-2">
+                        <div class="form-check">
+                          <input class="form-check-input chk-fasilitas" type="checkbox" value="Meja" id="fas-meja" onchange="sinkronCheckboxFasilitas()">
+                          <label class="form-check-label" for="fas-meja">Meja</label>
+                        </div>
+                        <div class="form-check">
+                          <input class="form-check-input chk-fasilitas" type="checkbox" value="Kursi" id="fas-kursi" onchange="sinkronCheckboxFasilitas()">
+                          <label class="form-check-label" for="fas-kursi">Kursi</label>
+                        </div>
+                        <div class="form-check">
+                          <input class="form-check-input chk-fasilitas" type="checkbox" value="Sound system" id="fas-sound" onchange="sinkronCheckboxFasilitas()">
+                          <label class="form-check-label" for="fas-sound">Sound system</label>
+                        </div>
+                        <div class="form-check">
+                          <input class="form-check-input chk-fasilitas" type="checkbox" value="Video wall" id="fas-videowall" onchange="sinkronCheckboxFasilitas()">
+                          <label class="form-check-label" for="fas-videowall">Video wall</label>
+                        </div>
+                      </div>
+                      <label class="form-label small fw-bold mb-1">Daftar Fasilitas Lengkap</label>
+                      <textarea id="edit-info-fasilitas" class="form-control form-control-sm" rows="2" placeholder="Contoh: Meja, Kursi, Sound system, Video wall"></textarea>
+                    </div>
+                  </div>
+                  <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="tutupPanelEditInfoRuang()">Batal</button>
+                    <button type="submit" id="btn-simpan-info-ruang" class="btn btn-primary btn-sm px-4 fw-bold">
+                      <i class="fas fa-save me-1"></i> Simpan Perubahan
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
-            <div class="mb-3">
-              <label class="form-label small fw-bold">Password</label>
-              <input type="password" id="login-pass" class="form-control form-control-sm" placeholder="***">
+
+            <!-- PENCARIAN CEPAT RUANGAN -->
+            <div class="input-group input-group-sm mb-3">
+              <span class="input-group-text bg-white text-muted"><i class="fas fa-search"></i></span>
+              <input type="text" id="cari-info-ruang" class="form-control" placeholder="Cari nama ruangan atau fasilitas..." oninput="renderTabelInfoRuangan()">
             </div>
-            <button type="button" id="btn-login-submit" class="btn btn-primary btn-sm w-100 fw-bold" onclick="eksekusiLogin()">MASUK</button>
+
+            <!-- TABEL INFORMASI SELURUH RUANGAN -->
+            <div class="table-responsive border rounded">
+              <table class="table table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-3 py-2 text-center" style="width: 45px;">No</th>
+                    <th class="py-2">Nama Ruangan</th>
+                    <th class="py-2 text-nowrap">Kapasitas</th>
+                    <th class="py-2">Fasilitas</th>
+                    <th id="th-aksi-info-ruang" class="py-2 text-center d-none" style="width: 75px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-info-ruangan">
+                  <tr><td colspan="5" class="text-center py-4 text-muted">Memuat informasi ruangan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light py-2">
+            <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- ========================================== -->
+    <!-- MODAL POP-UP PANDUAN PENGGUNAAN            -->
+    <!-- ========================================== -->
+    <div class="modal fade" id="modalPanduan" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+          <div class="modal-header" style="background-color: #1b538e; color: white;">
+            <h5 class="modal-title fw-bold d-flex align-items-center">
+              <i class="fas fa-book-open me-2 text-warning"></i>
+              Panduan Peminjaman Ruangan FIA UB
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+
+          <div class="modal-body p-3 p-md-4">
+            <!-- NAVIGASI TAB PANDUAN -->
+            <ul class="nav nav-pills nav-fill mb-3 bg-light p-1 rounded-3 border" id="panduanTab" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active small fw-bold py-2" id="tab-alur-btn" data-bs-toggle="pill" data-bs-target="#tab-alur" type="button" role="tab">
+                  <i class="fas fa-route me-1"></i> Alur Pengajuan
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link small fw-bold py-2" id="tab-status-btn" data-bs-toggle="pill" data-bs-target="#tab-status" type="button" role="tab">
+                  <i class="fas fa-palette me-1"></i> Arti Warna Status
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link small fw-bold py-2" id="tab-tatib-btn" data-bs-toggle="pill" data-bs-target="#tab-tatib" type="button" role="tab">
+                  <i class="fas fa-clipboard-check me-1"></i> Tata Tertib
+                </button>
+              </li>
+            </ul>
+
+            <!-- ISI TAB PANDUAN -->
+            <div class="tab-content" id="panduanTabContent">
+
+              <!-- TAB 1: ALUR PENGAJUAN -->
+              <div class="tab-pane fade show active" id="tab-alur" role="tabpanel">
+                <div class="d-flex flex-column gap-3">
+                  <div class="guide-step-card d-flex align-items-start gap-3">
+                    <div class="guide-step-num">1</div>
+                    <div>
+                      <div class="fw-bold text-dark small mb-1">Cek Ketersediaan Jadwal &amp; Kapasitas Ruangan</div>
+                      <div class="text-muted small">
+                        Gunakan filter <strong>Bulan</strong> dan <strong>Ruangan</strong> pada kalender untuk memastikan waktu yang diinginkan masih kosong. Klik kotak <strong>Informasi Ruangan</strong> untuk melihat daya tampung serta fasilitas yang tersedia.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="guide-step-card d-flex align-items-start gap-3">
+                    <div class="guide-step-num">2</div>
+                    <div>
+                      <div class="fw-bold text-dark small mb-1">Isi Formulir Pengajuan Peminjaman</div>
+                      <div class="text-muted small">
+                        Klik tombol <strong><i class="fas fa-plus-circle text-primary"></i> AJUKAN PEMINJAMAN</strong> di kanan atas. Lengkapi seluruh data pemohon, jenis kegiatan, ruangan, tanggal/jam, kebutuhan sarana &amp; prasarana, serta unggah surat permohonan/bukti dukung (maks. 5 MB).
+                        <br><span class="text-primary fw-semibold">Disarankan menggunakan email UB (@ub.ac.id / @student.ub.ac.id)</span> agar terdeteksi otomatis.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="guide-step-card d-flex align-items-start gap-3">
+                    <div class="guide-step-num">3</div>
+                    <div>
+                      <div class="fw-bold text-dark small mb-1">Cek Bentrok Otomatis &amp; Terima Bukti PDF</div>
+                      <div class="text-muted small">
+                        Sistem otomatis memeriksa apakah ruangan dan jam yang dipilih bentrok dengan jadwal lain. Jika aman, pengajuan langsung tercatat dengan <strong>Nomor Surat</strong> dan formulir <strong>PDF otomatis dikirim ke email Anda</strong>. Dokumen PDF di tandatangani dan diserahkan ke ULT.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="guide-step-card d-flex align-items-start gap-3">
+                    <div class="guide-step-num">4</div>
+                    <div>
+                      <div class="fw-bold text-dark small mb-1">Pantau Proses Verifikasi ULT &amp; Validasi KAUR</div>
+                      <div class="text-muted small">
+                        Pengajuan akan diperiksa terlebih dahulu oleh <strong>Verifikator ULT</strong>, lalu diteruskan ke <strong>Validator KAUR</strong>. Klik jadwal Anda di kalender atau panel kanan kapan saja untuk melihat status terbaru maupun catatan dari petugas.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TAB 2: ARTI WARNA STATUS -->
+              <div class="tab-pane fade" id="tab-status" role="tabpanel">
+                <p class="small text-muted mb-3">
+                  Warna pada kotak jadwal di kalender dan panel agenda kanan menunjukkan tahapan verifikasi pengajuan Anda:
+                </p>
+                <div class="list-group list-group-flush border rounded-3 overflow-hidden small">
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #fff3cd; color: #664d03; border: 1px solid #ffecb5; min-width: 125px;">Dalam Proses</span>
+                    <span class="text-muted">Pengajuan baru masuk dan sedang menunggu pemeriksaan oleh Verifikator ULT.</span>
+                  </div>
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #cfe2ff; color: #084298; border: 1px solid #9ec5fe; min-width: 125px;">Dalam Pengajuan</span>
+                    <span class="text-muted">Berkas &amp; jadwal lolos pengecekan ULT, sedang menunggu persetujuan Validator KAUR.</span>
+                  </div>
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #198754; color: #ffffff; min-width: 125px;">Disetujui</span>
+                    <span class="text-muted">Peminjaman telah divalidasi dan <strong>resmi disetujui</strong>. Ruangan siap digunakan sesuai jadwal.</span>
+                  </div>
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #fd7e14; color: #ffffff; min-width: 125px;">Ditangguhkan</span>
+                    <span class="text-muted">Perlu kelengkapan data/berkas tambahan. Silakan klik jadwal untuk membaca kolom <strong>Catatan</strong>.</span>
+                  </div>
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; min-width: 125px;">Dibatalkan (ULT)</span>
+                    <span class="text-muted">Pengajuan dibatalkan pada tahap verifikasi ULT atau ditolak sistem karena bentrok.</span>
+                  </div>
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #dc3545; color: #ffffff; min-width: 125px;">Ditolak</span>
+                    <span class="text-muted">Pengajuan tidak disetujui oleh Validator KAUR.</span>
+                  </div>
+                  <div class="list-group-item d-flex align-items-center gap-3 py-2">
+                    <span class="badge flex-shrink-0" style="background-color: #6c757d; color: #ffffff; min-width: 125px;">Batal</span>
+                    <span class="text-muted">Kegiatan dibatalkan secara resmi setelah sebelumnya berstatus Disetujui.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TAB 3: TATA TERTIB & TIPS -->
+              <div class="tab-pane fade" id="tab-tatib" role="tabpanel">
+                <div class="alert alert-light border small mb-3">
+                  <div class="fw-bold text-primary mb-2"><i class="fas fa-exclamation-triangle text-warning me-1"></i> Peraturan Peminjaman Ruangan &amp; Sarpras FIA UB:</div>
+                  <ol class="mb-0 ps-3 text-muted d-flex flex-column gap-1">
+                    <li>Menggunakan ruangan dan sarana prasarana sesuai fasilitas yang tersedia serta <strong>tidak melebihi kapasitas ruang</strong>.</li>
+                    <li>Menjaga ketertiban, kebersihan, dan keamanan selama kegiatan berlangsung.</li>
+                    <li>Bersedia mengganti senilai barang yang dipinjam apabila terjadi kehilangan atau kerusakan akibat kegiatan.</li>
+                    <li>Tidak menempelkan spanduk, poster, dan sejenisnya di dalam maupun luar ruangan kecuali pada tempat yang disediakan.</li>
+                    <li>Membersihkan sampah setelah kegiatan dan membuangnya ke area TPA, serta <strong>menata kembali perlengkapan</strong> sesuai kondisi semula.</li>
+                    <li>Untuk kegiatan di hari libur, panitia pelaksana bertanggung jawab penuh atas keamanan barang dan area parkir kendaraan.</li>
+                  </ol>
+                </div>
+
+                <div class="alert alert-info py-2 px-3 mb-0 small d-flex align-items-start gap-2">
+                  <i class="fas fa-mobile-alt mt-1 flex-shrink-0"></i>
+                  <div>
+                    <strong>Tips Akses di HP:</strong> Gunakan browser <strong>Google Chrome</strong> dengan 1 akun Google aktif agar tidak terjadi konflik sesi login. Di layar HP, kalender otomatis tampil dalam mode <strong>Mingguan</strong>—ketuk tanggal di bagian atas untuk melihat daftar kegiatan di bawahnya.
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="modal-footer bg-light py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="small text-muted lh-sm text-start">
+              <div><i class="fas fa-headset me-1 text-primary"></i> Kendala? Hubungi Unit Layanan Terpadu (ULT) FIA UB</div>
+              <div class="mt-1">
+                <i class="fas fa-comment-dots me-1 text-primary"></i> Aspirasi dan saran
+                <a href="https://s.ub.ac.id/asiap" target="_blank" rel="noopener noreferrer" class="fw-bold text-primary text-decoration-none">s.ub.ac.id/asiap</a>
+              </div>
+            </div>    
+            <button type="button" class="btn btn-primary btn-sm px-4 fw-bold" data-bs-dismiss="modal">Mengerti</button>
           </div>
         </div>
       </div>
@@ -155,8 +727,12 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js'></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/id.js"></script>
+    <!-- Flatpickr JS & Locale Indonesia -->
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
+
     
-    <!-- Memanggil Modul JavaScript Anda -->
+    <!-- Memanggil Modul JavaScript -->
     <?!= include('js_globals'); ?>
     <?!= include('js_ui'); ?>
     <?!= include('js_main'); ?>
