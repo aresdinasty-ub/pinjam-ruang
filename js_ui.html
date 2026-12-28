@@ -1,22 +1,80 @@
 <script>
+  function renderUserSsoBadge() {
+    const badgeEl = document.getElementById('user-sso-badge');
+    const role = currentUserContext.role;
+    const email = escapeHtml(currentUserContext.displayEmail || currentUserContext.email);
+    const nama = escapeHtml(currentUserContext.nama);
+
+    if (role === "GUEST") {
+      badgeEl.innerHTML = `<span class="badge bg-light text-secondary border"><i class="fas fa-user me-1"></i> ${email} (Pengunjung)</span>`;
+    } else {
+      let badgeColor = "bg-primary";
+      if (role === "SUPERADMIN") badgeColor = "bg-dark";
+      else if (role === "VERIFIKATOR") badgeColor = "bg-info text-dark";
+      else if (role === "VALIDATOR") badgeColor = "bg-success";
+
+      badgeEl.innerHTML = `<span class="badge ${badgeColor}"><i class="fas fa-user-shield me-1"></i> ${nama} (${role})</span> <span class="text-muted d-none d-sm-inline ms-1">${email}</span>`;
+    }
+
+    // Otomatis isi kolom email di formulir jika sesi SSO terdeteksi
+    sinkronEmailFormulir();
+  }
+
+  function sinkronEmailFormulir() {
+    const emailInput = document.getElementById('frm-email');
+    const badgeSso = document.getElementById('badge-email-sso');
+    const helpEl = document.getElementById('help-email-form');
+    if (!emailInput) return;
+
+    if (currentUserContext && currentUserContext.hasSessionEmail && currentUserContext.email) {
+      emailInput.value = currentUserContext.email;
+      emailInput.readOnly = true;
+      emailInput.classList.add('bg-light');
+      if (badgeSso) badgeSso.classList.remove('d-none');
+      if (helpEl) helpEl.innerText = "Email terdeteksi otomatis dari akun Google/SSO UB yang sedang login.";
+    } else {
+      emailInput.readOnly = false;
+      emailInput.classList.remove('bg-light');
+      if (badgeSso) badgeSso.classList.add('d-none');
+      if (helpEl) helpEl.innerText = "Masukkan alamat email @ub.ac.id / @student.ub.ac.id / @gmail.com Anda (disarankan email UB).";
+    }
+  }
+
   function switchView(view) {
     const calBtn = document.getElementById('btn-calendar');
     const listBtn = document.getElementById('btn-list');
+    const formBtn = document.getElementById('btn-form');
     const viewCal = document.getElementById('view-calendar');
     const viewList = document.getElementById('view-list');
+    const viewForm = document.getElementById('view-form');
+    const panelFilter = document.getElementById('panel-filter-utama') || document.querySelector('.filter-panel');
+
+    viewCal.style.display = 'none';
+    viewList.style.display = 'none';
+    if (viewForm) viewForm.style.display = 'none';
+
+    calBtn.className = 'btn btn-outline-secondary btn-sm px-3';
+    listBtn.className = 'btn btn-outline-secondary btn-sm px-3';
+    if (formBtn) formBtn.className = 'btn btn-outline-primary btn-sm px-3 fw-bold';
 
     if (view === 'list') {
-      calBtn.className = 'btn btn-outline-secondary w-100 w-md-auto';
-      listBtn.className = 'btn btn-secondary w-100 w-md-auto';
-      viewCal.style.display = 'none';
+      listBtn.className = 'btn btn-secondary btn-sm px-3';
       viewList.style.display = 'block';
+      if (panelFilter) panelFilter.style.setProperty('display', 'flex', 'important');
       renderListView();
+    } else if (view === 'form') {
+      if (formBtn) formBtn.className = 'btn btn-primary btn-sm px-3 fw-bold';
+      if (viewForm) viewForm.style.display = 'flex';
+      if (panelFilter) panelFilter.style.setProperty('display', 'none', 'important');
+      const alertBox = document.getElementById('form-alert-box');
+      if (alertBox) alertBox.classList.add('d-none');
+      sinkronEmailFormulir();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      calBtn.className = 'btn btn-secondary w-100 w-md-auto';
-      listBtn.className = 'btn btn-outline-secondary w-100 w-md-auto';
-      viewCal.style.display = 'flex'; 
-      viewList.style.display = 'none';
-      setTimeout(() => { if (kalenderAktif) kalenderAktif.render(); }, 100); 
+      calBtn.className = 'btn btn-secondary btn-sm px-3';
+      viewCal.style.display = 'flex';
+      if (panelFilter) panelFilter.style.setProperty('display', 'flex', 'important');
+      setTimeout(() => { if (kalenderAktif) kalenderAktif.render(); }, 100);
     }
   }
 
@@ -24,13 +82,22 @@
     const tbody = document.getElementById('list-table-body');
     tbody.innerHTML = '';
     let ruanganDicari = document.getElementById('filter-ruangan').value;
-    let bln = document.getElementById('filter-bulan').value;
-    let thn = document.getElementById('filter-tahun').value;
+    let bln = parseInt(document.getElementById('filter-bulan').value, 10);
+    let thn = parseInt(document.getElementById('filter-tahun').value, 10);
+
+    // Rentang awal & akhir bulan yang dipilih (mendukung kegiatan lintas bulan)
+    let awalBulan = new Date(thn, bln - 1, 1);
+    let akhirBulan = new Date(thn, bln, 0, 23, 59, 59);
 
     let listData = semuaEventLengkap.filter(e => {
       let matchRuangan = (ruanganDicari === "semua" || e.extendedProps.ruangan === ruanganDicari);
-      let d = new Date(e.start);
-      return matchRuangan && (String(d.getMonth() + 1).padStart(2, '0') === bln) && (String(d.getFullYear()) === thn);
+      let evStart = new Date(e.start + "T00:00:00");
+      let evEnd = e.end ? new Date(e.end + "T00:00:00") : evStart;
+      // FullCalendar end bersifat eksklusif, kurangi 1 hari untuk inklusif
+      let evEndInklusif = new Date(evEnd.getTime() - 86400000);
+      if (evEndInklusif < evStart) evEndInklusif = evStart;
+
+      return matchRuangan && (evStart <= akhirBulan && evEndInklusif >= awalBulan);
     });
 
     if (listData.length === 0) {
@@ -41,16 +108,16 @@
 
     listData.forEach(ev => {
       let style = getEventStyle(ev.extendedProps.verifULT, ev.extendedProps.verifKAUR);
-      let kaurStatus = ev.extendedProps.verifKAUR || 'Menunggu Verifikasi';
-      let statusBadge = `<span class="badge" style="background-color: ${style.bg}; color: ${style.text}; border: 1px solid ${style.border}">${kaurStatus}</span>`;
-      
-      // PERUBAHAN: Memanggil fungsi dengan parameter uuidId berbentuk String (diapit kutip tunggal)
+      let statusTeks = escapeHtml(getStatusRingkas(ev.extendedProps.verifULT, ev.extendedProps.verifKAUR));
+      let statusBadge = `<span class="badge" style="background-color: ${style.bg}; color: ${style.text}; border: 1px solid ${style.border}">${statusTeks}</span>`;
+      let safeUuid = escapeHtml(ev.extendedProps.uuidId);
+
       let tr = `
-        <tr style="cursor: pointer;" onclick="bukaModalDetailDariList('${ev.extendedProps.uuidId}')">
-          <td class="ps-3 fw-bold text-secondary text-nowrap">${ev.extendedProps.nomorSurat}</td>
-          <td class="fw-bold" style="color: #1b538e;">${ev.title}</td>
-          <td class="text-nowrap"><i class="far fa-calendar-alt text-muted me-1"></i> ${ev.extendedProps.tglKegiatanStr}</td>
-          <td class="text-nowrap"><i class="far fa-clock text-muted me-1"></i> ${ev.extendedProps.jamMulai} - ${ev.extendedProps.jamSelesai}</td>
+        <tr style="cursor: pointer;" onclick="bukaModalDetailDariList('${safeUuid}')">
+          <td class="ps-3 fw-bold text-secondary text-nowrap">${escapeHtml(ev.extendedProps.nomorSurat)}</td>
+          <td class="fw-bold" style="color: #1b538e;">${escapeHtml(ev.title)}</td>
+          <td class="text-nowrap"><i class="far fa-calendar-alt text-muted me-1"></i> ${escapeHtml(ev.extendedProps.tglKegiatanStr)}</td>
+          <td class="text-nowrap"><i class="far fa-clock text-muted me-1"></i> ${escapeHtml(ev.extendedProps.jamMulai)} - ${escapeHtml(ev.extendedProps.jamSelesai)}</td>
           <td>${statusBadge}</td>
         </tr>
       `;
@@ -58,109 +125,388 @@
     });
   }
 
-  // PERUBAHAN: Parameter rowIndex diganti menjadi uuidId
-  function renderStatusVerifikasi(containerId, dataTeks, roleDibutuhkan, uuidId, jenisVerif, statusULT) {
+  function renderStatusVerifikasi(containerId, dataTeks, jenisVerif, uuidId, statusULT, statusKAUR) {
     const container = document.getElementById(containerId);
-    let label = dataTeks || 'Menunggu Verifikasi';
-    
-    if (currentUserRole === roleDibutuhkan) {
-      if (jenisVerif === 'KAUR' && (!statusULT || statusULT === 'Menunggu Verifikasi' || statusULT.toLowerCase().includes('proses') || statusULT.toLowerCase().includes('tolak'))) {
-        container.innerHTML = `<span class="badge bg-light text-muted border"><i class="fas fa-lock me-1"></i> Menunggu Tahap ULT</span>`;
+    const role = currentUserContext.role;
+    const label = dataTeks || (jenisVerif === 'ULT' ? 'Dalam Proses' : 'Menunggu Validasi');
+    const safeUuid = escapeHtml(uuidId);
+
+    const bolehEditULT = (jenisVerif === 'ULT' && (role === 'VERIFIKATOR' || role === 'SUPERADMIN'));
+    const bolehEditKAUR = (jenisVerif === 'KAUR' && (role === 'VALIDATOR' || role === 'SUPERADMIN'));
+
+    if (bolehEditULT) {
+      const optionsHtml = `
+        <option value="Dalam Proses" ${label === 'Dalam Proses' ? 'selected' : ''}>Dalam Proses</option>
+        <option value="Dalam Pengajuan" ${label === 'Dalam Pengajuan' ? 'selected' : ''}>Dalam Pengajuan</option>
+        <option value="Ditangguhkan" ${label === 'Ditangguhkan' ? 'selected' : ''}>Ditangguhkan (Perlu Kelengkapan)</option>
+        <option value="Dibatalkan" ${label === 'Dibatalkan' ? 'selected' : ''}>Dibatalkan (Wajib Catatan)</option>
+      `;
+      container.innerHTML = `<select id="sel-ult" class="form-select form-select-sm w-auto fw-bold" style="font-size: 0.82rem;" data-prev="${escapeHtml(label)}" onchange="handlePerubahanDropdown('${safeUuid}', 'ULT', this)">${optionsHtml}</select>`;
+      return;
+    }
+
+    if (bolehEditKAUR) {
+      if (role === 'VALIDATOR' && statusULT !== 'Dalam Pengajuan') {
+        container.innerHTML = `<span class="badge bg-light text-muted border"><i class="fas fa-lock me-1"></i> Menunggu Verifikasi ULT ('Dalam Pengajuan')</span>`;
         return;
       }
 
-      let optionsHtml = '';
-      if (jenisVerif === 'ULT') {
-        optionsHtml = `
-          <option value="Menunggu Verifikasi" ${label === 'Menunggu Verifikasi' ? 'selected' : ''}>Menunggu Verifikasi</option>
-          <option value="Dalam Proses" ${label === 'Dalam Proses' ? 'selected' : ''}>Dalam Proses</option>
-          <option value="Telah Diverifikasi" ${label === 'Telah Diverifikasi' ? 'selected' : ''}>Telah Diverifikasi</option>
-          <option value="Ditolak" ${label === 'Ditolak' ? 'selected' : ''}>Ditolak</option>
-        `;
-      } else if (jenisVerif === 'KAUR') {
-        optionsHtml = `
-          <option value="Menunggu Verifikasi" ${label === 'Menunggu Verifikasi' ? 'selected' : ''}>Menunggu Verifikasi</option>
-          <option value="Disetujui" ${label === 'Disetujui' ? 'selected' : ''}>Disetujui</option>
-          <option value="Ditolak" ${label === 'Ditolak' ? 'selected' : ''}>Ditolak</option>
-          <option value="Ditangguhkan" ${label === 'Ditangguhkan' ? 'selected' : ''}>Ditangguhkan</option>
-        `;
+      const sudahDisetujui = (statusKAUR === 'Disetujui');
+      let optionsHtml = `<option value="Menunggu Validasi" ${!['Disetujui', 'Ditolak', 'Batal'].includes(label) ? 'selected' : ''} disabled>-- Pilih Keputusan --</option>`;
+      optionsHtml += `<option value="Disetujui" ${label === 'Disetujui' ? 'selected' : ''}>Menyetujui (Disetujui)</option>`;
+      optionsHtml += `<option value="Ditolak" ${label === 'Ditolak' ? 'selected' : ''}>Menolak (Ditolak)</option>`;
+      if (sudahDisetujui || role === 'SUPERADMIN' || label === 'Batal') {
+        optionsHtml += `<option value="Batal" ${label === 'Batal' ? 'selected' : ''}>Batal (Pembatalan Pasca Disetujui)</option>`;
       }
-      // PERUBAHAN: Pastikan uuidId dioper sebagai string (diapit tanda kutip tunggal)
-      container.innerHTML = `<select class="form-select form-select-sm w-auto fw-bold" style="font-size: 0.8rem;" onchange="ubahStatus('${uuidId}', '${jenisVerif}', this.value, this)">${optionsHtml}</select>`;
-    
-    } else {
-      let cls = "badge bg-secondary badge-clickable"; 
-      let tLC = label.toLowerCase();
-      
-      if (tLC.includes('setuju') || tLC.includes('telah diverifikasi')) cls = "badge bg-success badge-clickable"; 
-      else if (tLC.includes('tolak')) cls = "badge bg-danger badge-clickable"; 
-      else if (tLC.includes('tangguh')) cls = "badge bg-warning text-dark badge-clickable"; 
-      else if (tLC.includes('proses')) cls = "badge bg-info text-dark badge-clickable"; 
 
-      container.innerHTML = `<span class="${cls}" onclick="bukaModalLogin()" title="Klik untuk Login Petugas">${label} <i class="fas fa-sign-in-alt ms-1"></i></span>`;
+      container.innerHTML = `<select id="sel-kaur" class="form-select form-select-sm w-auto fw-bold" style="font-size: 0.82rem;" data-prev="${escapeHtml(label)}" onchange="handlePerubahanDropdown('${safeUuid}', 'KAUR', this)">${optionsHtml}</select>`;
+      return;
     }
+
+    let cls = "badge bg-secondary";
+    let tLC = label.toLowerCase();
+    if (tLC.includes('setuju')) cls = "badge bg-success";
+    else if (tLC.includes('pengajuan')) cls = "badge bg-primary";
+    else if (tLC.includes('tolak') || tLC.includes('batal')) cls = "badge bg-danger";
+    else if (tLC.includes('tangguh')) cls = "badge bg-warning text-dark";
+    else if (tLC.includes('proses')) cls = "badge bg-info text-dark";
+
+    container.innerHTML = `<span class="${cls}">${escapeHtml(label)}</span>`;
   }
 
-  // PERUBAHAN: Fungsi mencari berdasarkan uuidId
-  window.ubahStatus = function(uuidId, jenisVerif, nilaiBaru, selectElement) {
-    selectElement.disabled = true; 
-    let tulisanLama = selectElement.options[selectElement.selectedIndex].text;
-    selectElement.options[selectElement.selectedIndex].text = "Menyimpan...";
+  window.handlePerubahanDropdown = function(uuidId, jenisVerif, selectElement) {
+    const nilaiBaru = selectElement.value;
+    const perluCatatan = (nilaiBaru === 'Ditangguhkan' || nilaiBaru === 'Dibatalkan' || nilaiBaru === 'Batal');
 
-    google.script.run.withSuccessHandler(function(berhasil) {
-      selectElement.disabled = false;
-      if(!berhasil) {
-        alert("Gagal menyimpan ke spreadsheet. Data mungkin telah dihapus.");
-        selectElement.options[selectElement.selectedIndex].text = tulisanLama;
-      } else {
-        selectElement.options[selectElement.selectedIndex].text = nilaiBaru;
-        // Cari objek event berdasarkan uuidId
+    if (perluCatatan) {
+      window.pendingStatusUpdate = { uuidId, jenisVerif, nilaiBaru, selectElement };
+      const box = document.getElementById('box-input-catatan');
+      const lbl = document.getElementById('lbl-input-catatan');
+      const txt = document.getElementById('txt-input-catatan');
+
+      lbl.innerText = `Wajib isi catatan/alasan untuk status "${nilaiBaru}":`;
+      txt.value = '';
+      box.style.display = 'block';
+      txt.focus();
+    } else {
+      document.getElementById('box-input-catatan').style.display = 'none';
+      kirimUpdateStatusKeServer(uuidId, jenisVerif, nilaiBaru, "", selectElement);
+    }
+  };
+
+  window.batalUbahStatusDenganCatatan = function() {
+    if (window.pendingStatusUpdate && window.pendingStatusUpdate.selectElement) {
+      const sel = window.pendingStatusUpdate.selectElement;
+      sel.value = sel.getAttribute('data-prev');
+    }
+    window.pendingStatusUpdate = null;
+    document.getElementById('box-input-catatan').style.display = 'none';
+  };
+
+  window.konfirmasiSimpanStatus = function() {
+    if (!window.pendingStatusUpdate) return;
+    const catatan = document.getElementById('txt-input-catatan').value.trim();
+    if (!catatan) {
+      tampilkanNotifikasi({
+        tipe: 'warning',
+        judul: 'Catatan Wajib Diisi',
+        pesan: 'Silakan tuliskan keterangan/alasan terlebih dahulu sebelum menyimpan.'
+      });
+      return;
+    }
+    const { uuidId, jenisVerif, nilaiBaru, selectElement } = window.pendingStatusUpdate;
+    document.getElementById('box-input-catatan').style.display = 'none';
+    kirimUpdateStatusKeServer(uuidId, jenisVerif, nilaiBaru, catatan, selectElement);
+  };
+
+function kirimUpdateStatusKeServer(uuidId, jenisVerif, nilaiBaru, catatan, selectElement) {
+    selectElement.disabled = true;
+    const nilaiLama = selectElement.getAttribute('data-prev');
+    const targetContainerId = (jenisVerif === 'ULT') ? 'container-verif-ult' : 'container-verif-kaur';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        selectElement.disabled = false;
+        if (!res || !res.success) {
+          tampilkanNotifikasi({
+            tipe: 'error',
+            judul: 'Gagal Memperbarui Status',
+            pesan: res ? res.message : "Gagal menyimpan perubahan."
+          });
+          selectElement.value = nilaiLama;
+          return;
+        }
+
+        selectElement.setAttribute('data-prev', nilaiBaru);
         let event = semuaEventLengkap.find(e => e.extendedProps.uuidId === uuidId);
         if (event) {
-           if(jenisVerif === 'ULT') event.extendedProps.verifULT = nilaiBaru;
-           if(jenisVerif === 'KAUR') event.extendedProps.verifKAUR = nilaiBaru;
-           kalenderAktif.refetchEvents(); 
-           renderListView(); 
+          if (jenisVerif === 'ULT') event.extendedProps.verifULT = nilaiBaru;
+          if (jenisVerif === 'KAUR') event.extendedProps.verifKAUR = nilaiBaru;
+          if (res.catatanTerbaru !== undefined) event.extendedProps.catatan = res.catatanTerbaru;
+
+          document.getElementById('mdl-catatan').innerText = event.extendedProps.catatan || "-";
+          renderStatusVerifikasi('container-verif-ult', event.extendedProps.verifULT, 'ULT', uuidId, event.extendedProps.verifULT, event.extendedProps.verifKAUR);
+          renderStatusVerifikasi('container-verif-kaur', event.extendedProps.verifKAUR, 'KAUR', uuidId, event.extendedProps.verifULT, event.extendedProps.verifKAUR);
+
+          // Tampilkan indikator inline status pengiriman WA ke Pemohon (& KAUR bila 'Dalam Pengajuan')
+          const targetContainer = document.getElementById(targetContainerId);
+          if (targetContainer) {
+            const pesanInfo = [];
+            let adaGagal = false;
+
+            if (res.waTerkirim) {
+              pesanInfo.push('WA pemohon terkirim');
+            } else {
+              adaGagal = true;
+              pesanInfo.push(`WA pemohon gagal (${escapeHtml(res.waError || "periksa nomor HP/token")})`);
+            }
+
+            if (res.waKaurDipicu) {
+              if (res.waKaurTerkirim) {
+                pesanInfo.push('WA KAUR terkirim');
+              } else {
+                adaGagal = true;
+                pesanInfo.push(`WA KAUR gagal (${escapeHtml(res.waKaurError || "periksa NOMOR_WA_KAUR")})`);
+              }
+            }
+
+            const infoWaEl = document.createElement('div');
+            infoWaEl.className = adaGagal
+              ? 'small text-warning fw-semibold mt-1'
+              : 'small text-success fw-semibold mt-1';
+            infoWaEl.innerHTML = adaGagal
+              ? `<i class="fas fa-exclamation-triangle me-1"></i>Status tersimpan. ${pesanInfo.join(' | ')}.`
+              : `<i class="fab fa-whatsapp me-1"></i>Status tersimpan. ${pesanInfo.join(' &amp; ')}.`;
+            targetContainer.appendChild(infoWaEl);
+
+            if (!adaGagal) {
+              setTimeout(() => { if (infoWaEl.parentNode) infoWaEl.remove(); }, 4500);
+            }
+          }
+
+          kalenderAktif.refetchEvents();
+          renderListView();
         }
-      }
-    }).updateVerifikasiData(uuidId, jenisVerif, nilaiBaru); 
+      })
+      .withFailureHandler(function(err) {
+        selectElement.disabled = false;
+        selectElement.value = nilaiLama;
+        tampilkanNotifikasi({
+          tipe: 'error',
+          judul: 'Kesalahan Koneksi',
+          pesan: err.message || "Terjadi kesalahan saat menghubungi server."
+        });
+      })
+      .updateVerifikasiData(uuidId, jenisVerif, nilaiBaru, catatan);
+  }
+
+  // Format Nomor HP: tampil '0895386001002' (font seimbang dengan baris lain), klik menuju WhatsApp (+62)
+  function formatLinkWhatsApp(rawHp) {
+    let digits = String(rawHp || "").replace(/\D/g, "");
+    if (!digits) return "";
+
+    // Format tautan WhatsApp (62...)
+    let waDigits = digits;
+    if (waDigits.startsWith("0")) {
+      waDigits = "62" + waDigits.substring(1);
+    } else if (waDigits.startsWith("8")) {
+      waDigits = "62" + waDigits;
+    }
+
+    // Format tampilan lokal (08...)
+    let displayHp = digits;
+    if (displayHp.startsWith("62")) {
+      displayHp = "0" + displayHp.substring(2);
+    } else if (displayHp.startsWith("8")) {
+      displayHp = "0" + displayHp;
+    }
+
+    const hrefUrl = "https://wa.me/+" + waDigits;
+    return '<a href="' + hrefUrl + '" target="_blank" rel="noopener noreferrer" ' +
+           'class="fw-bold text-success text-decoration-none d-inline-flex align-items-center gap-1" ' +
+           'title="Chat WhatsApp ke wa.me/+' + escapeHtml(waDigits) + '">' +
+           '<i class="fab fa-whatsapp"></i> ' + escapeHtml(displayHp) +
+           '</a>';
+  }
+
+  // Render kolom Ruangan: dropdown dari sheet 'ruang' untuk SUPERADMIN/VERIFIKATOR/VALIDATOR, teks biasa untuk GUEST
+  function renderRuanganDetail(data) {
+    const container = document.getElementById('container-mdl-ruangan');
+    if (!container) return;
+
+    const role = currentUserContext.role;
+    const bolehEditRuang = ['SUPERADMIN', 'VERIFIKATOR', 'VALIDATOR'].includes(role);
+    const ruanganSaatIni = (data.ruangan || "").trim();
+    const noKelas = (data.noRuangKelas || "").trim();
+    const safeUuid = escapeHtml(data.uuidId || "");
+
+    if (!bolehEditRuang) {
+      container.innerText = data.ruanganLengkap || ruanganSaatIni || "-";
+      return;
+    }
+
+    // Daftar pilihan diambil dari sheet 'ruang' (daftarSemuaRuangan)
+    const opsiRuang = [...(daftarSemuaRuangan || [])];
+    if (ruanganSaatIni && ruanganSaatIni !== "-" && !opsiRuang.includes(ruanganSaatIni)) {
+      opsiRuang.unshift(ruanganSaatIni);
+    }
+
+    let optionsHtml = opsiRuang.map(r => {
+      const selected = (r === ruanganSaatIni) ? 'selected' : '';
+      return `<option value="${escapeHtml(r)}" ${selected}>${escapeHtml(r)}</option>`;
+    }).join('');
+
+    const infoKelasHtml = (noKelas && noKelas !== "-")
+      ? `<div class="text-muted fw-normal mt-1" style="font-size: 0.76rem;"><i class="fas fa-door-open me-1"></i>Keterangan kelas: ${escapeHtml(noKelas)}</div>`
+      : '';
+
+    container.innerHTML = `
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <select id="sel-edit-ruangan" class="form-select form-select-sm fw-bold" style="max-width: 340px; font-size: 0.82rem;"
+                data-prev="${escapeHtml(ruanganSaatIni)}"
+                onchange="handleUbahRuanganKegiatan('${safeUuid}', this)">
+          ${optionsHtml}
+        </select>
+        <span id="status-simpan-ruangan" class="small text-muted d-none"></span>
+      </div>
+      ${infoKelasHtml}
+    `;
+  }
+
+  // Handler saat petugas mengganti ruangan dari dropdown di modal detail
+  window.handleUbahRuanganKegiatan = function(uuidId, selectEl) {
+    const ruanganBaru = selectEl.value;
+    const ruanganLama = selectEl.getAttribute('data-prev');
+    const statusEl = document.getElementById('status-simpan-ruangan');
+
+    if (!ruanganBaru || ruanganBaru === ruanganLama) return;
+
+    selectEl.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'small text-primary';
+      statusEl.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Menyimpan...';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        selectEl.disabled = false;
+        if (!res || !res.success) {
+          selectEl.value = ruanganLama;
+          if (statusEl) statusEl.classList.add('d-none');
+          tampilkanNotifikasi({
+            tipe: 'error',
+            judul: 'Gagal Mengubah Ruangan',
+            pesan: res ? res.message : 'Gagal menyimpan perubahan ruangan.'
+          });
+          return;
+        }
+
+        selectEl.setAttribute('data-prev', res.ruanganBaru);
+        if (statusEl) {
+          statusEl.className = 'small text-success fw-semibold';
+          statusEl.innerHTML = '<i class="fas fa-check-circle me-1"></i> Tersimpan';
+          setTimeout(() => statusEl.classList.add('d-none'), 2500);
+        }
+
+        // Perbarui memori event lokal, catatan audit trail, kalender, & list view
+        let ev = semuaEventLengkap.find(e => e.extendedProps.uuidId === uuidId);
+        if (ev) {
+          ev.extendedProps.ruangan = res.ruanganBaru;
+          ev.extendedProps.ruanganLengkap = res.ruanganLengkapBaru || res.ruanganBaru;
+          if (res.catatanTerbaru !== undefined) {
+            ev.extendedProps.catatan = res.catatanTerbaru;
+            document.getElementById('mdl-catatan').innerText = res.catatanTerbaru || "-";
+          }
+          if (kalenderAktif) kalenderAktif.refetchEvents();
+          renderListView();
+        }
+      })
+      .withFailureHandler(function(err) {
+        selectEl.disabled = false;
+        selectEl.value = ruanganLama;
+        if (statusEl) statusEl.classList.add('d-none');
+        tampilkanNotifikasi({
+          tipe: 'error',
+          judul: 'Kesalahan Koneksi',
+          pesan: err.message || 'Terjadi kesalahan saat menghubungi server.'
+        });
+      })
+      .updateRuanganKegiatan(uuidId, ruanganBaru);
   };
 
   function bukaModalDetail(data) {
-    window.activePopupData = data; 
-    
-    document.getElementById('mdl-ruangan').innerText = data.ruangan;
-    document.getElementById('mdl-pengajuan').innerText = data.timestamp;
-    document.getElementById('mdl-pemohon').innerText = data.pemohon;
-    document.getElementById('mdl-organisasi').innerText = data.organisasi;
-    document.getElementById('mdl-kegiatan').innerText = data.title;
-    document.getElementById('mdl-tgl').innerText = data.tglKegiatanStr;
+    window.activePopupData = data;
+    window.pendingStatusUpdate = null;
+    document.getElementById('box-input-catatan').style.display = 'none';
+
+    const isStaff = ['SUPERADMIN', 'VERIFIKATOR', 'VALIDATOR'].includes(currentUserContext.role);
+
+    // 1. Header = Nomor Surat
+    document.getElementById('mdl-nosurat-header').innerText = data.nomorSurat || "-";
+
+    // 2. Detail sesuai urutan baru
+    document.getElementById('mdl-pemohon').innerText = data.pemohon || "-";
+
+    // Nomor HP Pemohon (Khusus SuperAdmin, Verifikator, Validator)
+    const mdlNoHp = document.getElementById('mdl-nohp');
+    if (mdlNoHp) {
+      if (!isStaff) {
+        mdlNoHp.innerHTML = '<span class="badge bg-secondary"><i class="fas fa-lock me-1"></i> Khusus Petugas</span>';
+      } else {
+        const waHtml = formatLinkWhatsApp(data.noHp);
+        mdlNoHp.innerHTML = waHtml || '<span class="text-muted small fst-italic">Tidak tersedia</span>';
+      }
+    }
+
+    // Ruangan (Dropdown edit untuk petugas, teks biasa untuk GUEST)
+    renderRuanganDetail(data);
+
+    document.getElementById('mdl-kegiatan').innerText = data.title || "-";
+    document.getElementById('mdl-organisasi').innerText = data.organisasi || "-";
+    document.getElementById('mdl-tgl').innerText = data.tglKegiatanStr || "-";
     document.getElementById('mdl-jam').innerText = `${data.jamMulai} s.d. ${data.jamSelesai}`;
 
+    const mdlSarana = document.getElementById('mdl-sarana');
+    if (mdlSarana) mdlSarana.innerText = data.saranaPrasarana || "-";
+
     let htmlBukti = '';
-    if (currentUserRole === "GUEST") {
-      htmlBukti = '<span class="badge bg-secondary badge-clickable" onclick="bukaModalLogin()"><i class="fas fa-lock me-1"></i> Khusus Petugas (Klik Login)</span>';
+    if (!isStaff) {
+      htmlBukti = '<span class="badge bg-secondary"><i class="fas fa-lock me-1"></i> Khusus Petugas</span>';
     } else {
-      htmlBukti = data.bukti ? `<a href="${data.bukti}" target="_blank" class="badge bg-primary text-decoration-none py-2 px-3"><i class="fas fa-link me-1"></i> Buka Bukti Dukung</a>` : '<span class="text-muted small fst-italic">Tidak dilampirkan</span>';
+      htmlBukti = data.bukti
+        ? `<a href="${escapeHtml(data.bukti)}" target="_blank" rel="noopener noreferrer" class="badge bg-primary text-decoration-none py-2 px-3"><i class="fas fa-link me-1"></i> Buka Bukti Dukung</a>`
+        : '<span class="text-muted small fst-italic">Tidak dilampirkan</span>';
     }
     document.getElementById('mdl-bukti').innerHTML = htmlBukti;
 
-    // PERUBAHAN: Memanggil renderStatusVerifikasi menggunakan data.uuidId
-    renderStatusVerifikasi('container-verif-ult', data.verifULT, 'ULT', data.uuidId, 'ULT', data.verifULT);
-    renderStatusVerifikasi('container-verif-kaur', data.verifKAUR, 'KAUR', data.uuidId, 'KAUR', data.verifULT);
+    let htmlPdf = '';
+    if (!isStaff) {
+      htmlPdf = '<span class="badge bg-secondary"><i class="fas fa-lock me-1"></i> Khusus Petugas</span>';
+    } else {
+      htmlPdf = data.linkPdf
+        ? `<a href="${escapeHtml(data.linkPdf)}" target="_blank" rel="noopener noreferrer" class="badge bg-danger text-decoration-none py-2 px-3"><i class="fas fa-file-pdf me-1"></i> Buka / Unduh PDF</a>`
+        : '<span class="text-muted small fst-italic">Belum tersedia</span>';
+    }
+    const mdlPdfEl = document.getElementById('mdl-pdf');
+    if (mdlPdfEl) mdlPdfEl.innerHTML = htmlPdf;
 
-    var modalKu = new bootstrap.Modal(document.getElementById('modalDetail'));
-    modalKu.show();
+    document.getElementById('mdl-catatan').innerText = data.catatan || "-";
+    document.getElementById('mdl-pengajuan').innerText = data.timestamp || "-";
+
+    renderStatusVerifikasi('container-verif-ult', data.verifULT, 'ULT', data.uuidId, data.verifULT, data.verifKAUR);
+    renderStatusVerifikasi('container-verif-kaur', data.verifKAUR, 'KAUR', data.uuidId, data.verifULT, data.verifKAUR);
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetail')).show();
   }
 
-  // PERUBAHAN: Fungsi mencari dari List berdasarkan uuidId
+
   function bukaModalDetailDariList(uuidId) {
     let ev = semuaEventLengkap.find(e => e.extendedProps.uuidId === uuidId);
-    if(ev) bukaModalDetail({ ...ev.extendedProps, title: ev.title });
+    if (ev) bukaModalDetail({ ...ev.extendedProps, title: ev.title });
   }
 
   function tampilkanAgenda(tanggalObj) {
-    tanggalDipilih = tanggalObj; 
+    tanggalDipilih = tanggalObj;
     const y = tanggalObj.getFullYear();
     const m = String(tanggalObj.getMonth() + 1).padStart(2, '0');
     const d = String(tanggalObj.getDate()).padStart(2, '0');
@@ -177,26 +523,51 @@
 
     document.getElementById('agenda-count-text').innerText = `${eventHarian.length} jadwal ditemukan`;
     const container = document.getElementById('agenda-list-container');
-    container.innerHTML = ''; 
+    container.innerHTML = '';
+
+    window.dataPopUpMemori = {};
 
     if (eventHarian.length === 0) {
       container.innerHTML = `<div class="p-4 text-center text-muted"><i class="fas fa-calendar-times mb-2 fs-3 text-light"></i><br><i>Tidak ada jadwal.</i></div>`;
       return;
     }
 
-    eventHarian.forEach(ev => {
-      const uID = 'evt_' + Math.random().toString(36).substr(2, 9);
+    eventHarian.forEach((ev, idx) => {
+      const uID = 'evt_' + idx;
       window.dataPopUpMemori[uID] = { ...ev.extendedProps, title: ev.title };
       let s = getEventStyle(ev.extendedProps.verifULT, ev.extendedProps.verifKAUR);
-      
+
+      const namaRuang = escapeHtml(ev.extendedProps.ruanganLengkap || ev.extendedProps.ruangan || "-");
+      const jamStr = `${escapeHtml(ev.extendedProps.jamMulai)} - ${escapeHtml(ev.extendedProps.jamSelesai)}`;
+      const namaKegiatan = escapeHtml(ev.title || "-");
+      const namaPemohon = escapeHtml(ev.extendedProps.pemohon || "-");
+      const statusRingkas = escapeHtml(getStatusRingkas(ev.extendedProps.verifULT, ev.extendedProps.verifKAUR));
+
       const itemHtml = `
         <div class="agenda-item" style="background-color: ${s.bg}; border-left-color: ${s.border}; color: ${s.text};" onclick="bukaModalDetail(window.dataPopUpMemori['${uID}'])">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="small fw-bold" style="color: ${s.text}; opacity: 0.9;"><i class="far fa-clock"></i> ${window.dataPopUpMemori[uID].jamMulai} - ${window.dataPopUpMemori[uID].jamSelesai}</span>
+          <!-- BARIS 1: Nama Ruang (Kiri) & Jam (Kanan) -->
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <span class="small fw-semibold agenda-title-wrap" style="color: ${s.text}; opacity: 0.92; font-size: 0.78rem;">
+              <i class="fas fa-map-marker-alt me-1"></i>${namaRuang}
+            </span>
+            <span class="small fw-bold text-nowrap flex-shrink-0" style="color: ${s.text}; opacity: 0.95; font-size: 0.78rem;">
+              <i class="far fa-clock me-1"></i>${jamStr}
+            </span>
           </div>
-          <h6 class="mb-2 fw-bold" style="font-size: 0.95rem; line-height: 1.4; color: ${s.text};">${window.dataPopUpMemori[uID].title}</h6>
-          <div class="small mt-2" style="color: ${s.text}; opacity: 0.8;">
-            <i class="fas fa-map-marker-alt"></i> ${window.dataPopUpMemori[uID].ruangan}
+
+          <!-- BARIS 2: Nama Kegiatan (Wrapping) -->
+          <h6 class="mb-2 fw-bold agenda-title-wrap" style="font-size: 0.95rem; line-height: 1.4; color: ${s.text};">
+            ${namaKegiatan}
+          </h6>
+
+          <!-- BARIS 3: Nama Pemohon (Kiri) & Status Pengajuan (Kanan) -->
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2 pt-2" style="border-top: 1px solid rgba(128,128,128,0.2);">
+            <span class="small agenda-title-wrap" style="color: ${s.text}; opacity: 0.9; font-size: 0.78rem;">
+              <i class="fas fa-user me-1"></i>${namaPemohon}
+            </span>
+            <span class="badge rounded-pill" style="background-color: rgba(255,255,255,0.22); color: ${s.text}; border: 1px solid currentColor; font-size: 0.7rem;">
+              ${statusRingkas}
+            </span>
           </div>
         </div>
       `;
@@ -204,51 +575,414 @@
     });
   }
 
-  function bukaModalLogin() {
-    let elDetail = document.getElementById('modalDetail');
-    if(elDetail) {
-       let mDetail = bootstrap.Modal.getInstance(elDetail);
-       if(mDetail) mDetail.hide();
+  //function sinkronTanggalAkhir() {
+  //  const tglMulai = document.getElementById('frm-tgl-mulai').value;
+  //  const tglAkhirEl = document.getElementById('frm-tgl-akhir');
+  //  if (tglMulai && (!tglAkhirEl.value || tglAkhirEl.value < tglMulai)) {
+  //    tglAkhirEl.value = tglMulai;
+  //  }
+  //  tglAkhirEl.min = tglMulai;
+  //}
+
+  function handleSubmitFormulir(e) {
+    e.preventDefault();
+    const alertBox = document.getElementById('form-alert-box');
+    const btnSubmit = document.getElementById('btn-submit-form');
+    alertBox.classList.add('d-none');
+
+    const nimNikNip = document.getElementById('frm-nim-nik-nip').value.trim();
+    const noHp = document.getElementById('frm-no-hp').value.trim();
+    const jumlahPeserta = document.getElementById('frm-jumlah-peserta').value.trim();
+    const emailPemohon = document.getElementById('frm-email').value.trim().toLowerCase();
+    const saranaPrasarana = document.getElementById('frm-sarana-prasarana').value.trim();
+
+    if (!/^[^\s@]+@(ub\.ac\.id|student\.ub\.ac\.id|gmail\.com)$/i.test(emailPemohon)) {
+      alertBox.innerText = "Wajib mengisi alamat email @ub.ac.id, @student.ub.ac.id, atau @gmail.com yang valid.";
+      alertBox.classList.remove('d-none');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
-    
-    document.getElementById('login-user').value = '';
-    document.getElementById('login-pass').value = '';
-    document.getElementById('login-alert').style.display = 'none';
-    
-    var modalLogin = new bootstrap.Modal(document.getElementById('modalLogin'));
-    modalLogin.show();
-  }
-
-  function eksekusiLogin() {
-    let u = document.getElementById('login-user').value;
-    let p = document.getElementById('login-pass').value;
-    let alertBox = document.getElementById('login-alert');
-    let btn = document.getElementById('btn-login-submit');
-
-    if (!u || !p) {
-      alertBox.innerText = "Isi Kode User dan Password!";
-      alertBox.style.display = 'block';
+    if (!/^\d{10,18}$/.test(nimNikNip)) {
+      alertBox.innerText = "NIM / NIK / NIP harus berupa angka 10 hingga 18 digit.";
+      alertBox.classList.remove('d-none');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (!/^\d{10,13}$/.test(noHp)) {
+      alertBox.innerText = "No. HP harus berupa angka 10 hingga 13 digit.";
+      alertBox.classList.remove('d-none');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (!/^\d+$/.test(jumlahPeserta) || parseInt(jumlahPeserta, 10) < 1) {
+      alertBox.innerText = "Jumlah peserta harus berupa angka minimal 1.";
+      alertBox.classList.remove('d-none');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
-    btn.innerText = "Memeriksa...";
-    btn.disabled = true;
+    const payload = {
+      emailPemohon: emailPemohon,
+      pemohon: document.getElementById('frm-pemohon').value.trim(),
+      nimNikNip: nimNikNip,
+      noHp: noHp,
+      organisasi: document.getElementById('frm-organisasi').value,
+      jenisKegiatan: document.getElementById('frm-jenis-kegiatan').value,
+      jumlahPeserta: parseInt(jumlahPeserta, 10),
+      namaKegiatan: document.getElementById('frm-kegiatan').value.trim(),
+      ruangan: document.getElementById('frm-ruangan').value,
+      noRuangKelas: document.getElementById('frm-no-kelas').value.trim(),
+      tglMulai: document.getElementById('frm-tgl-mulai').value,
+      tglAkhir: document.getElementById('frm-tgl-akhir').value,
+      jamMulai: document.getElementById('frm-jam-mulai').value,
+      jamSelesai: document.getElementById('frm-jam-selesai').value,
+      saranaPrasarana: saranaPrasarana,
+      fileBuktiBase64: "",
+      fileBuktiName: "",
+      fileBuktiType: ""
+    };
 
-    google.script.run.withSuccessHandler(function(res) {
-      btn.innerText = "MASUK";
-      btn.disabled = false;
-      
-      if (res.success) {
-        bootstrap.Modal.getInstance(document.getElementById('modalLogin')).hide();
-        currentUserRole = res.role; 
-        
-        if (window.activePopupData) {
-           setTimeout(() => { bukaModalDetail(window.activePopupData); }, 400);
-        }
-      } else {
-        alertBox.innerText = res.message;
-        alertBox.style.display = 'block';
-      }
-    }).loginPetugas(u, p);
+    const fileInput = document.getElementById('frm-bukti');
+    const file = fileInput.files[0];
+
+    if (file && file.size > 5 * 1024 * 1024) {
+      alertBox.innerText = "Ukuran file Bukti Dukung maksimal 5 MB.";
+      alertBox.classList.remove('d-none');
+      return;
+    }
+
+    btnSubmit.disabled = true;
+    btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Menyimpan & Membuat PDF...';
+
+    const kirimKeServer = function(dataFinal) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = '<i class="fas fa-paper-plane me-1"></i> Kirim Pengajuan & Simpan PDF';
+
+          if (!res || !res.success) {
+            alertBox.innerText = res ? res.message : "Gagal menyimpan pengajuan.";
+            alertBox.classList.remove('d-none');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
+
+          // 1. Reset formulir, kembalikan email SSO, & bersihkan Flatpickr
+          document.getElementById('form-peminjaman').reset();
+          tampilkanInfoRuangDiForm();
+          sinkronEmailFormulir();
+          if (window.fpTglMulai) window.fpTglMulai.clear();
+          if (window.fpTglAkhir) {
+            window.fpTglAkhir.clear();
+            window.fpTglAkhir.set("minDate", null);
+          }
+          if (window.fpJamMulai) window.fpJamMulai.clear();
+          if (window.fpJamSelesai) window.fpJamSelesai.clear();
+
+          // 2. Tampilkan Pop-up Profesional beserta info pengiriman email, WA, & catatan (jika ada)
+          const infoEmail = res.emailTerkirim
+            ? ` Bukti formulir PDF juga telah dikirim ke email ${res.emailTujuan}.`
+            : '';
+          const infoWa = res.waPemohonTerkirim
+            ? ` Notifikasi WhatsApp telah dikirim ke nomor Anda dan Admin ULT.`
+            : '';
+          const infoPeringatan = (res.peringatan && res.peringatan.length)
+            ? `\nCatatan: ${res.peringatan.join(' ')}`
+            : '';
+
+          tampilkanNotifikasi({
+            tipe: 'success',
+            judul: 'Pengajuan Berhasil Dikirim!',
+            pesan: (res.pdfUrl
+              ? 'Data peminjaman ruangan Anda telah tercatat dan formulir PDF otomatis tersimpan di sistem.'
+              : 'Data peminjaman ruangan Anda telah tercatat di sistem.') + infoEmail + infoWa + infoPeringatan,
+            noSurat: res.noSurat || '',
+            pdfUrl: res.pdfUrl || '',
+            teksTombol: 'Lihat Jadwal di Kalender',
+            onClose: function() {
+              // 3. Pindah otomatis ke tampilan Kalender & arahkan ke tanggal kegiatan baru
+              switchView('calendar');
+              if (res.tglMulai && kalenderAktif) {
+                kalenderAktif.gotoDate(res.tglMulai);
+                tanggalDipilih = new Date(res.tglMulai + "T00:00:00");
+              }
+              // 4. Refresh data kalender & agenda secara otomatis
+              refreshDataOtomatis(true);
+            }
+          });
+        })
+        .withFailureHandler(function(err) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = '<i class="fas fa-paper-plane me-1"></i> Kirim Pengajuan & Simpan PDF';
+          alertBox.innerText = "Terjadi kesalahan koneksi: " + err.message;
+          alertBox.classList.remove('d-none');
+        })
+        .submitFormulirWeb(dataFinal);
+    };
+
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        payload.fileBuktiBase64 = evt.target.result.split(',')[1];
+        payload.fileBuktiName = file.name;
+        payload.fileBuktiType = file.type;
+        kirimKeServer(payload);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      kirimKeServer(payload);
+    }
   }
+
+  // Pop-up Notifikasi Profesional (Pengganti alert() bawaan browser)
+  function tampilkanNotifikasi(opsi) {
+    const tipe = opsi.tipe || 'success'; // 'success' | 'error' | 'warning'
+    const topBar = document.getElementById('notif-top-bar');
+    const iconWrap = document.getElementById('notif-icon-wrap');
+    const icon = document.getElementById('notif-icon');
+    const titleEl = document.getElementById('notif-title');
+    const msgEl = document.getElementById('notif-message');
+    const noSuratBox = document.getElementById('notif-nosurat-box');
+    const noSuratVal = document.getElementById('notif-nosurat-val');
+    const btnPdf = document.getElementById('notif-btn-pdf');
+    const btnOk = document.getElementById('notif-btn-ok');
+
+    if (tipe === 'error') {
+      topBar.style.backgroundColor = '#dc3545';
+      iconWrap.style.backgroundColor = '#f8d7da';
+      iconWrap.style.color = '#dc3545';
+      icon.className = 'fas fa-times';
+      btnOk.className = 'btn btn-danger py-2 fw-bold';
+    } else if (tipe === 'warning') {
+      topBar.style.backgroundColor = '#fd7e14';
+      iconWrap.style.backgroundColor = '#fff3cd';
+      iconWrap.style.color = '#d35400';
+      icon.className = 'fas fa-exclamation';
+      btnOk.className = 'btn btn-warning text-dark py-2 fw-bold';
+    } else {
+      topBar.style.backgroundColor = '#198754';
+      iconWrap.style.backgroundColor = '#d1e7dd';
+      iconWrap.style.color = '#198754';
+      icon.className = 'fas fa-check';
+      btnOk.className = 'btn btn-primary py-2 fw-bold';
+    }
+
+    titleEl.innerText = opsi.judul || 'Informasi';
+    msgEl.style.whiteSpace = 'pre-line';
+    msgEl.innerText = opsi.pesan || '';
+
+    if (opsi.noSurat) {
+      noSuratVal.innerText = opsi.noSurat;
+      noSuratBox.classList.remove('d-none');
+    } else {
+      noSuratBox.classList.add('d-none');
+    }
+
+    if (opsi.pdfUrl) {
+      btnPdf.href = opsi.pdfUrl;
+      btnPdf.classList.remove('d-none');
+    } else {
+      btnPdf.classList.add('d-none');
+    }
+
+    btnOk.innerText = opsi.teksTombol || 'OK';
+
+    const modalEl = document.getElementById('modalNotifikasi');
+    const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    btnOk.onclick = function() {
+      if (typeof opsi.onClose === 'function') {
+        opsi.onClose();
+      }
+    };
+
+    modalInstance.show();
+  }
+
+  // ==========================================
+  // POP-UP INFORMASI UMUM SEMUA RUANGAN (EDIT KHUSUS SUPERADMIN)
+  // ==========================================
+  function bukaModalInfoRuanganUmum() {
+    const cariEl = document.getElementById('cari-info-ruang');
+    if (cariEl) cariEl.value = '';
+    tutupPanelEditInfoRuang();
+    sembunyikanAlertInfoRuang();
+    renderTabelInfoRuangan();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalInfoRuangan')).show();
+  }
+
+  function renderTabelInfoRuangan() {
+    const tbody = document.getElementById('tbody-info-ruangan');
+    const thAksi = document.getElementById('th-aksi-info-ruang');
+    if (!tbody) return;
+
+    const isSuperAdmin = (currentUserContext && currentUserContext.role === "SUPERADMIN");
+    if (thAksi) {
+      if (isSuperAdmin) thAksi.classList.remove('d-none');
+      else thAksi.classList.add('d-none');
+    }
+
+    // Sumber tunggal 100% dari sheet 'ruang'
+    let listRuang = [...(daftarSemuaRuangan || [])];
+
+
+    const keyword = (document.getElementById('cari-info-ruang')?.value || "").trim().toLowerCase();
+    if (keyword) {
+      listRuang = listRuang.filter(nama => {
+        const info = roomInfoMap[nama] || {};
+        return nama.toLowerCase().includes(keyword) ||
+               (info.kapasitas || "").toLowerCase().includes(keyword) ||
+               (info.fasilitas || "").toLowerCase().includes(keyword);
+      });
+    }
+
+    window.daftarRuangInfoMemori = listRuang;
+    const colSpan = isSuperAdmin ? 5 : 4;
+
+    if (listRuang.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-4 text-muted fst-italic">Data ruangan tidak ditemukan.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = '';
+    listRuang.forEach((namaRuang, idx) => {
+      const info = (roomInfoMap && roomInfoMap[namaRuang]) ? roomInfoMap[namaRuang] : {};
+      const kapasitas = info.kapasitas ? escapeHtml(info.kapasitas) : '<span class="text-muted fst-italic">-</span>';
+      const fasilitas = info.fasilitas ? escapeHtml(info.fasilitas) : '<span class="text-muted fst-italic">Belum diatur</span>';
+
+      const tdAksi = isSuperAdmin
+        ? `<td class="text-center">
+             <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="bukaPanelEditInfoRuang(${idx})" title="Edit ${escapeHtml(namaRuang)}">
+               <i class="fas fa-edit"></i>
+             </button>
+           </td>`
+        : '';
+
+      tbody.innerHTML += `
+        <tr>
+          <td class="ps-3 text-center text-muted small">${idx + 1}</td>
+          <td class="fw-bold small" style="color: #1b538e;">${escapeHtml(namaRuang)}</td>
+          <td class="small text-nowrap">${kapasitas}</td>
+          <td class="small">${fasilitas}</td>
+          ${tdAksi}
+        </tr>
+      `;
+    });
+  }
+
+  function bukaPanelEditInfoRuang(idx) {
+    if (!currentUserContext || currentUserContext.role !== "SUPERADMIN") return;
+    const namaRuang = window.daftarRuangInfoMemori[idx];
+    if (!namaRuang) return;
+
+    const info = (roomInfoMap && roomInfoMap[namaRuang]) ? roomInfoMap[namaRuang] : { kapasitas: "", fasilitas: "" };
+
+    document.getElementById('edit-info-ruangan').value = namaRuang;
+    document.getElementById('edit-info-kapasitas').value = info.kapasitas || "";
+    document.getElementById('edit-info-fasilitas').value = info.fasilitas || "";
+
+    // Sinkronkan status checkbox sesuai isi fasilitas saat ini
+    const fasLower = (info.fasilitas || "").toLowerCase();
+    document.querySelectorAll('.chk-fasilitas').forEach(chk => {
+      chk.checked = fasLower.includes(chk.value.toLowerCase());
+    });
+
+    sembunyikanAlertInfoRuang();
+    document.getElementById('panel-edit-info-ruang').classList.remove('d-none');
+
+    const modalBody = document.getElementById('modal-info-ruang-body');
+    if (modalBody) modalBody.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function tutupPanelEditInfoRuang() {
+    const panel = document.getElementById('panel-edit-info-ruang');
+    if (panel) panel.classList.add('d-none');
+  }
+
+  function sembunyikanAlertInfoRuang() {
+    const alertEl = document.getElementById('alert-info-ruang');
+    if (alertEl) alertEl.classList.add('d-none');
+  }
+
+  function tampilkanAlertInfoRuang(tipe, pesan) {
+    const alertEl = document.getElementById('alert-info-ruang');
+    if (!alertEl) return;
+    alertEl.className = `alert alert-${tipe === 'error' ? 'danger' : 'success'} py-2 small mb-3`;
+    alertEl.innerText = pesan;
+  }
+
+  function sinkronCheckboxFasilitas() {
+    const textarea = document.getElementById('edit-info-fasilitas');
+    const itemsSaatIni = textarea.value.split(',').map(s => s.trim()).filter(Boolean);
+    const daftarBawaan = ["meja", "kursi", "sound system", "video wall"];
+
+    // Pertahankan item kustom yang tidak ada di checkbox bawaan
+    const itemKustom = itemsSaatIni.filter(item => !daftarBawaan.includes(item.toLowerCase()));
+
+    // Gabungkan checkbox yang dicentang + item kustom
+    const itemTercentang = [];
+    document.querySelectorAll('.chk-fasilitas:checked').forEach(chk => {
+      itemTercentang.push(chk.value);
+    });
+
+    textarea.value = [...itemTercentang, ...itemKustom].join(', ');
+  }
+
+  function simpanEditInfoRuang(e) {
+    e.preventDefault();
+    const ruangan = document.getElementById('edit-info-ruangan').value.trim();
+    const kapasitas = document.getElementById('edit-info-kapasitas').value.trim();
+    const fasilitas = document.getElementById('edit-info-fasilitas').value.trim();
+    const btn = document.getElementById('btn-simpan-info-ruang');
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Menyimpan...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save me-1"></i> Simpan Perubahan';
+
+        if (!res || !res.success) {
+          tampilkanAlertInfoRuang('error', res ? res.message : 'Gagal menyimpan informasi ruangan.');
+          return;
+        }
+
+        // Perbarui memori lokal, tutup form edit, & segarkan tabel di dalam pop-up
+        roomInfoMap[ruangan] = res.data;
+        tutupPanelEditInfoRuang();
+        renderTabelInfoRuangan();
+        tampilkanInfoRuangDiForm();
+        tampilkanAlertInfoRuang('success', res.message);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save me-1"></i> Simpan Perubahan';
+        tampilkanAlertInfoRuang('error', err.message || 'Gagal terhubung ke server.');
+      })
+      .saveRoomInfo(ruangan, kapasitas, fasilitas);
+  }
+  // Menampilkan Kapasitas & Fasilitas otomatis di bawah dropdown Ruangan pada Formulir Pengajuan
+  function tampilkanInfoRuangDiForm() {
+    const selectRuang = document.getElementById('frm-ruangan');
+    const wrap = document.getElementById('form-room-info-wrap');
+    if (!selectRuang || !wrap) return;
+
+    const namaRuang = (selectRuang.value || "").trim();
+    if (!namaRuang) {
+      wrap.classList.add('d-none');
+      return;
+    }
+
+    const info = (roomInfoMap && roomInfoMap[namaRuang]) ? roomInfoMap[namaRuang] : {};
+    const kapasitas = info.kapasitas ? info.kapasitas : 'Belum diatur';
+    const fasilitas = info.fasilitas ? info.fasilitas : 'Belum diatur';
+
+    document.getElementById('form-room-info-nama').innerText = `Informasi Ruangan: ${namaRuang}`;
+    document.getElementById('form-room-info-kapasitas').innerText = kapasitas;
+    document.getElementById('form-room-info-fasilitas').innerText = fasilitas;
+
+    wrap.classList.remove('d-none');
+  }
+
 </script>
