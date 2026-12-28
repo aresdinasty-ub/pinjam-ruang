@@ -1,36 +1,64 @@
 <script>
   // State Global Aplikasi
-  let semuaEventLengkap = []; 
-  let eventTampil = [];       
+  let semuaEventLengkap = [];
+  let eventTampil = [];
   let kalenderAktif = null;
-  let tanggalDipilih = new Date(); 
-  let currentUserRole = "GUEST"; // Default, akan berubah bila login
-  
-  window.dataPopUpMemori = {}; 
-  window.activePopupData = null; // Menyimpan data modal yang sedang dibuka
+  let tanggalDipilih = new Date();
+  let currentUserContext = { email: "", nama: "Pengunjung", role: "GUEST" };
+  let daftarSemuaRuangan = []; // Daftar seluruh nama ruangan
+  let roomInfoMap = {};        // Peta kapasitas & fasilitas per ruangan
+  window.daftarRuangInfoMemori = [];
 
-  // Fungsi Global: Menentukan gaya tampilan berdasarkan status verifikasi
+  window.dataPopUpMemori = {};
+  window.activePopupData = null;
+  window.pendingStatusUpdate = null; // Menyimpan antrean perubahan status yang butuh catatan
+
+  // Helper Anti-XSS
+  function escapeHtml(text) {
+    if (text === null || text === undefined) return "";
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  // Warna Status Berjenjang (Validator > Verifikator ULT)
   function getEventStyle(verifULT, verifKAUR) {
     let ult = (verifULT || "").toLowerCase();
     let kaur = (verifKAUR || "").toLowerCase();
-    
-    // Default Style (Menunggu)
-    let style = { bg: '#e9ecef', text: '#495057', border: '#ced4da' };
 
-    // Logika Status Berjenjang
-    if (kaur.includes('tolak')) {
-      style = { bg: '#dc3545', text: '#ffffff', border: '#a71d2a' }; 
+    // Default: Dalam Proses
+    let style = { bg: '#fff3cd', text: '#664d03', border: '#ffecb5' };
+
+    // 1. Cek Status Validator (KAUR) terlebih dahulu
+    if (kaur.includes('batal')) {
+      style = { bg: '#6c757d', text: '#ffffff', border: '#495057' }; // Abu gelap (Batal pasca disetujui)
+    } else if (kaur.includes('tolak')) {
+      style = { bg: '#dc3545', text: '#ffffff', border: '#a71d2a' }; // Merah (Ditolak)
     } else if (kaur.includes('setuju')) {
-      style = { bg: '#28a745', text: '#ffffff', border: '#1b5e20' }; 
-    } else if (kaur.includes('tangguh')) {
-      style = { bg: '#fd7e14', text: '#ffffff', border: '#d35400' }; 
-    } else if (ult.includes('telah diverifikasi')) {
-      style = { bg: '#d1e7dd', text: '#0f5132', border: '#badbcc' }; 
-    } else if (ult.includes('tolak')) {
-      style = { bg: '#f8d7da', text: '#842029', border: '#f5c2c7' }; 
+      style = { bg: '#198754', text: '#ffffff', border: '#146c43' }; // Hijau (Disetujui)
+    }
+    // 2. Cek Status Verifikator (ULT)
+    else if (ult.includes('batal')) {
+      style = { bg: '#f8d7da', text: '#842029', border: '#f5c2c7' }; // Merah muda (Dibatalkan ULT / Bentrok)
+    } else if (ult.includes('tangguh')) {
+      style = { bg: '#fd7e14', text: '#ffffff', border: '#d35400' }; // Oranye (Ditangguhkan)
+    } else if (ult.includes('pengajuan')) {
+      style = { bg: '#cfe2ff', text: '#084298', border: '#9ec5fe' }; // Biru muda (Dalam Pengajuan -> Siap Validasi)
     } else if (ult.includes('proses')) {
-      style = { bg: '#fff3cd', text: '#856404', border: '#ffe8a1' }; 
+      style = { bg: '#fff3cd', text: '#664d03', border: '#ffecb5' }; // Kuning muda (Dalam Proses)
     }
     return style;
+  }
+
+  // Teks ringkasan status untuk tabel List View
+  function getStatusRingkas(verifULT, verifKAUR) {
+    let kaur = (verifKAUR || "").trim();
+    if (["Disetujui", "Ditolak", "Batal"].includes(kaur)) {
+      return kaur;
+    }
+    return (verifULT || "Dalam Proses").trim();
   }
 </script>
