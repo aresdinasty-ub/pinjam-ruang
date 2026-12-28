@@ -1,109 +1,273 @@
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    
-    // 1. Ambil Role Default
-    google.script.run.withSuccessHandler(function(context) {
-       currentUserRole = context.role;
-    }).getUserContext();
+    // 1. Deteksi Akun SSO & Role dari Server
+    google.script.run
+      .withSuccessHandler(function(context) {
+        currentUserContext = context;
+        renderUserSsoBadge();
+      })
+      .withFailureHandler(function(err) {
+        document.getElementById('user-sso-badge').innerHTML = `<span class="badge bg-warning text-dark">Gagal memuat sesi SSO</span>`;
+      })
+      .getUserContext();
 
     // 2. Siapkan Dropdown Filter Tanggal
     const blnSelect = document.getElementById('filter-bulan');
     const thnSelect = document.getElementById('filter-tahun');
     const namaBulan = ["JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER"];
-    
-    namaBulan.forEach((bln, idx) => { 
-      blnSelect.innerHTML += `<option value="${String(idx + 1).padStart(2, '0')}">${bln}</option>`; 
+
+    namaBulan.forEach((bln, idx) => {
+      blnSelect.innerHTML += `<option value="${String(idx + 1).padStart(2, '0')}">${bln}</option>`;
     });
-    
+
     const currentYear = new Date().getFullYear();
-    for(let y = currentYear - 2; y <= currentYear + 3; y++) { 
-      thnSelect.innerHTML += `<option value="${y}">${y}</option>`; 
+    for (let y = currentYear - 2; y <= currentYear + 3; y++) {
+      thnSelect.innerHTML += `<option value="${y}">${y}</option>`;
     }
 
     // 3. Konfigurasi FullCalendar
     var calendarEl = document.getElementById('calendar');
+    const isMobileScreen = window.matchMedia('(max-width: 767.98px)').matches || window.innerWidth < 768;
+
     kalenderAktif = new FullCalendar.Calendar(calendarEl, {
-      initialView: 'dayGridMonth',
+      initialView: isMobileScreen ? 'dayGridWeek' : 'dayGridMonth',
       locale: 'id',
-      headerToolbar: { left: '', center: 'prev title next', right: '' },
+      navLinks: true,
+      stickyHeaderDates: true, // <-- TAMBAHKAN BARIS INI
+      headerToolbar: {
+        left: '',
+        center: 'prev title next',
+        right: 'dayGridMonth,dayGridWeek'
+      },
+      buttonText: {
+        month: 'Bulan',
+        week: 'Minggu'
+      },
+      windowResize: function() {
+        const isNowMobile = window.matchMedia('(max-width: 767.98px)').matches;
+        const targetView = isNowMobile ? 'dayGridWeek' : 'dayGridMonth';
+        if (kalenderAktif && kalenderAktif.view.type !== targetView) {
+          kalenderAktif.changeView(targetView);
+        }
+      },
       height: 'auto',
       contentHeight: 'auto',
-      dayMaxEvents: true,
+      dayMaxEvents: 4, // Maksimal 4 jadwal per tanggal (Desktop & Mobile)
+      moreLinkContent: function(args) {
+        return `+${args.num} agenda`; // Jika ingin tanpa tanda '+', ubah menjadi `${args.num} agenda`
+      },
+      moreLinkClick: function(info) {
+        // Sinkronkan panel agenda dengan tanggal yang diklik
+        tampilkanAgenda(info.date);
+
+        // Di HP, langsung gulir ke panel daftar agenda agar semua jadwal terbaca lega
+        if (window.innerWidth < 768) {
+          const agendaEl = document.getElementById('agenda-wrapper');
+          if (agendaEl) {
+            agendaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          return false;
+        }
+        // Di Desktop, buka pop-up daftar lengkap agenda pada kalender
+        return 'popover';
+      },
       eventDisplay: 'block',
       showNonCurrentDates: false,
-      
       validRange: function(nowDate) {
-        return {
-          start: new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1)
-        };
+        return { start: new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1) };
       },
       datesSet: function() {
         let currentDate = kalenderAktif.getDate();
         blnSelect.value = String(currentDate.getMonth() + 1).padStart(2, '0');
         thnSelect.value = currentDate.getFullYear();
-      },      
-      datesSet: function() {
-        let currentDate = kalenderAktif.getDate();
-        blnSelect.value = String(currentDate.getMonth() + 1).padStart(2, '0');
-        thnSelect.value = currentDate.getFullYear();
+      },
+      navLinkDayClick: function(date, jsEvent) {
+        jsEvent.preventDefault();
+        tampilkanAgenda(date);
+      },
+      dayHeaderDidMount: function(arg) {
+        if (arg.view.type === 'dayGridWeek' && arg.date) {
+          arg.el.style.cursor = 'pointer';
+          arg.el.addEventListener('click', function(e) {
+            if (e.target.closest('a.fc-col-header-cell-cushion')) return;
+            tampilkanAgenda(arg.date);
+          });
+        }
       },
       dateClick: function(info) { tampilkanAgenda(info.date); },
       eventClick: function(info) {
         let dataPopup = { ...info.event.extendedProps.popupData, title: info.event.title };
         bukaModalDetail(dataPopup);
       },
-      events: function(info, successCallback, failureCallback) {
+      events: function(info, successCallback) {
         let ruanganDicari = document.getElementById('filter-ruangan').value;
-        eventTampil = semuaEventLengkap; 
+        eventTampil = semuaEventLengkap;
         if (ruanganDicari && ruanganDicari !== "semua") {
-            eventTampil = semuaEventLengkap.filter(e => e.extendedProps.ruangan === ruanganDicari);
+          eventTampil = semuaEventLengkap.filter(e => e.extendedProps.ruangan === ruanganDicari);
         }
 
         let calendarEvents = eventTampil.map(e => {
-            let s = getEventStyle(e.extendedProps.verifULT, e.extendedProps.verifKAUR);
-            return {
-                ...e,
-                backgroundColor: s.bg,
-                borderColor: s.border,
-                textColor: s.text,
-                extendedProps: { ...e.extendedProps, popupData: e.extendedProps } 
-            };
+          let s = getEventStyle(e.extendedProps.verifULT, e.extendedProps.verifKAUR);
+          return {
+            ...e,
+            backgroundColor: s.bg,
+            borderColor: s.border,
+            textColor: s.text,
+            extendedProps: { ...e.extendedProps, popupData: e.extendedProps }
+          };
         });
         successCallback(calendarEvents);
         tampilkanAgenda(tanggalDipilih);
       },
+      // Tampilan 2 Baris (Desktop & Mobile): Baris 1 = Nama Kegiatan | Baris 2 = Jam Kegiatan - Ruangan
       eventContent: function(arg) {
-        let timeText = arg.event.extendedProps.jamMulai !== "-" ? `<b>${arg.event.extendedProps.jamMulai}</b> ` : '';
-        return { html: `<div class="text-truncate px-1" title="${arg.event.title}" style="color: ${arg.event.textColor};">${timeText}${arg.event.title}</div>` };
+        const props = arg.event.extendedProps || {};
+        const namaKegiatan = escapeHtml(arg.event.title || "-");
+        const jamMulai = (props.jamMulai && props.jamMulai !== "-") ? props.jamMulai : "";
+        const jamSelesai = (props.jamSelesai && props.jamSelesai !== "-") ? props.jamSelesai : "";
+        const jamStr = jamMulai ? (jamSelesai ? `${jamMulai}–${jamSelesai}` : jamMulai) : "-";
+        const ruangan = escapeHtml(props.ruanganLengkap || props.ruangan || "-");
+
+        const barisSub = `${escapeHtml(jamStr)} - ${ruangan}`;
+        const tooltipLengkap = `${arg.event.title || "-"}\n${jamStr} - ${props.ruanganLengkap || props.ruangan || "-"}`;
+
+        return {
+          html: `
+            <div class="fc-event-2line" title="${escapeHtml(tooltipLengkap)}" style="color: ${arg.event.textColor};">
+              <div class="fc-event-line-title text-truncate">${namaKegiatan}</div>
+              <div class="fc-event-line-sub text-truncate">${barisSub}</div>
+            </div>
+          `
+        };
       }
     });
-    
+
     kalenderAktif.render();
 
-    // 4. Load Data Ruangan (Dari Sheet 'ruang')
-    google.script.run.withSuccessHandler(function(rooms) {
-      const filterRuangan = document.getElementById('filter-ruangan');
-      rooms.forEach(r => { filterRuangan.innerHTML += `<option value="${r}">${r}</option>`; });
-    }).getRoomsData();
 
-    // 5. Load Data Kegiatan dari Google Sheet
-    google.script.run.withSuccessHandler(function(events) {
-      semuaEventLengkap = events; 
+    // 4. Load Opsi Dropdown (Ruangan, Jenis Kegiatan, Organisasi)
+    google.script.run
+      .withSuccessHandler(function(opts) {
+        if (!opts) return;
+
+        daftarSemuaRuangan = opts.rooms || [];   // <-- TAMBAH
+        roomInfoMap = opts.roomInfo || {};       // <-- TAMBAH
+
+        const filterRuangan = document.getElementById('filter-ruangan');
+        const formRuangan = document.getElementById('frm-ruangan');
+        const formJenis = document.getElementById('frm-jenis-kegiatan');
+        const formOrg = document.getElementById('frm-organisasi');
+
+        (opts.rooms || []).forEach(r => {
+          const optHtml = `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`;
+          if (filterRuangan) filterRuangan.innerHTML += optHtml;
+          if (formRuangan) formRuangan.innerHTML += optHtml;
+        });
+
+        (opts.jenisKegiatan || []).forEach(j => {
+          if (formJenis) formJenis.innerHTML += `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`;
+        });
+
+        (opts.organisasi || []).forEach(o => {
+          if (formOrg) formOrg.innerHTML += `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`;
+        });
+      })
+      .withFailureHandler(function(err) {
+        console.error("Gagal memuat opsi dropdown:", err);
+      })
+      .getFormOptionsData();
+
+
+    // 5. Load Data Kegiatan Awal
+    refreshDataOtomatis(false);
+
+    // 6. Event Listeners Filter
+    document.getElementById('filter-ruangan').addEventListener('change', function() {
       kalenderAktif.refetchEvents();
-      renderListView(); 
-    }).getEventsData();
-
-    // 6. Event Listeners untuk Filter
-    document.getElementById('filter-ruangan').addEventListener('change', function() { 
-      kalenderAktif.refetchEvents(); 
       renderListView();
     });
 
-    function gantiBulanKalender() { 
-      kalenderAktif.gotoDate(`${thnSelect.value}-${blnSelect.value}-01`); 
+    // 7. Inisialisasi Flatpickr (Format Tanggal dd Mmm yyyy & Jam 24-Jam HH:MM)
+    window.fpTglAkhir = flatpickr("#frm-tgl-akhir", {
+      locale: "id",
+      dateFormat: "Y-m-d",   // Nilai yang dikirim ke server (code.gs)
+      altInput: true,
+      altFormat: "d M Y",    // Tampilan di kotak input: 27 Nov 2026
+      disableMobile: true
+    });
+
+    window.fpTglMulai = flatpickr("#frm-tgl-mulai", {
+      locale: "id",
+      dateFormat: "Y-m-d",
+      altInput: true,
+      altFormat: "d M Y",    // Tampilan di kotak input: 27 Nov 2026
+      disableMobile: true,
+      onChange: function(selectedDates, dateStr) {
+        if (window.fpTglAkhir && dateStr) {
+          window.fpTglAkhir.set("minDate", dateStr);
+          const tglAkhirVal = document.getElementById("frm-tgl-akhir").value;
+          if (!tglAkhirVal || tglAkhirVal < dateStr) {
+            window.fpTglAkhir.setDate(dateStr, true);
+          }
+        }
+      }
+    });
+
+    window.fpJamMulai = flatpickr("#frm-jam-mulai", {
+      enableTime: true,
+      noCalendar: true,
+      dateFormat: "H:i",     // Format 24 jam: HH:MM
+      time_24hr: true,
+      minuteIncrement: 15,
+      allowInput: true,
+      disableMobile: true
+    });
+
+    window.fpJamSelesai = flatpickr("#frm-jam-selesai", {
+      enableTime: true,
+      noCalendar: true,
+      dateFormat: "H:i",     // Format 24 jam: HH:MM
+      time_24hr: true,
+      minuteIncrement: 15,
+      allowInput: true,
+      disableMobile: true
+    });
+
+    function gantiBulanKalender() {
+      kalenderAktif.gotoDate(`${thnSelect.value}-${blnSelect.value}-01`);
       renderListView();
     }
     blnSelect.addEventListener('change', gantiBulanKalender);
     thnSelect.addEventListener('change', gantiBulanKalender);
   });
+
+  function refreshDataOtomatis(isManual) {
+    const btnRefresh = document.getElementById('btn-refresh');
+    if (isManual && btnRefresh) {
+      btnRefresh.disabled = true;
+      btnRefresh.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i>';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(events) {
+        semuaEventLengkap = events || [];
+        if (kalenderAktif) kalenderAktif.refetchEvents();
+        if (document.getElementById('view-list').style.display !== 'none') renderListView();
+        if (isManual && btnRefresh) {
+          btnRefresh.disabled = false;
+          btnRefresh.innerHTML = '<i class="fas fa-sync-alt"></i>';
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (isManual && btnRefresh) {
+          btnRefresh.disabled = false;
+          btnRefresh.innerHTML = '<i class="fas fa-sync-alt"></i>';
+          alert("Gagal memuat ulang data: " + err.message);
+        }
+      })
+      .getEventsData();
+  }
+
+  // Auto-refresh setiap 60 detik (aman untuk kuota Google Apps Script)
+  setInterval(function() { refreshDataOtomatis(false); }, 60000);
 </script>
